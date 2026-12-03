@@ -4,38 +4,18 @@ A reproducible Python pipeline for reconstructing spatial raster products from C
 
 > **Current implementation status**
 >
-> The validated prototype reads one HDF5 coordinate file and one SDD detector binary, reconstructs the serpentine raster, measures row-dependent bidirectional displacement, applies an anchored subpixel correction to the full spectral cube, and exports quantitative TIFF/NumPy products.
+> The current pipeline supports detector-specific registration, canonical Zarr exports, and coordinate-based mosaicking of multiple quadrant scans. The reproducible four-quadrant procedure and exact output checks are documented in [`RUNBOOK.md`](RUNBOOK.md).
 >
-> Despite the repository name, **validated GeoTIFF export is not implemented yet**. The current TIFF product is a locally referenced analytical raster. The X and Y scan axes are exported separately as NumPy arrays.
+> A standalone GeoTIFF export command is now available for stitched count maps, optional channel-resolved overview spectra, and fine-stack Zarr products. Raster dimensions, affine transforms, sample-local CRS units, bands, and values are verified with Rasterio/GDAL and the QGIS 3.44 raster-layer API. A small QGIS plugin in `qgis_plugins/xanes_spectral_inspector` plots per-pixel spectra against either detector channel or incident energy and highlights a selected interval; it does not yet generate channel-range maps. See [`RUNBOOK.md`](RUNBOOK.md) for the QGIS layer setup, including how to keep the stitched intensity map visible while sampling its 256-band spectrum. GeoPackage and overview-to-ROI vector linkage remain experimental.
+>
+> The detailed sections below retain historical documentation for the earlier single-detector prototype. For current setup, commands, inputs, and expected outputs, follow [`RUNBOOK.md`](RUNBOOK.md).
 
 ---
 
 ## Table of contents
 
-1. [Purpose](#purpose)
-2. [What the pipeline currently does](#what-the-pipeline-currently-does)
-3. [What the pipeline does not yet do](#what-the-pipeline-does-not-yet-do)
-4. [Scientific and data assumptions](#scientific-and-data-assumptions)
-5. [Repository layout](#repository-layout)
-6. [Input data contract](#input-data-contract)
-7. [Installation](#installation)
-8. [Quick start with the playtest model](#quick-start-with-the-playtest-model)
-9. [Run another scan](#run-another-scan)
-10. [Command-line reference](#command-line-reference)
-11. [Output products](#output-products)
-12. [How reconstruction works](#how-reconstruction-works)
-13. [How subpixel registration works](#how-subpixel-registration-works)
-14. [How to verify a run](#how-to-verify-a-run)
-15. [Use from Python](#use-from-python)
-16. [Troubleshooting](#troubleshooting)
-17. [Tests](#tests)
-18. [Development diagnostics](#development-diagnostics)
-19. [Data management and Git](#data-management-and-git)
-20. [Known limitations](#known-limitations)
-21. [Roadmap](#roadmap)
-22. [Reproducibility record](#reproducibility-record)
-23. [Citation and acknowledgement](#citation-and-acknowledgement)
-24. [License](#license)
+1. [Current reproducible workflow](RUNBOOK.md)
+2. [Historical prototype reference](#purpose)
 
 ---
 
@@ -136,7 +116,6 @@ The following are not part of the validated production path:
 - background subtraction;
 - scan stitching or quadrant mosaicking;
 - conversion of local scan coordinates to a defined coordinate reference system;
-- validated GeoTIFF export;
 - NXstxm export;
 - PyMca-compatible NeXus output;
 - XANES stack analysis;
@@ -144,7 +123,7 @@ The following are not part of the validated production path:
 - automated quality-control acceptance criteria;
 - support for arbitrary SDD channel counts or alternate binary dtypes without explicit configuration.
 
-A placeholder GeoTIFF writer intentionally raises `NotImplementedError` rather than producing an apparently georeferenced file without a scientifically validated spatial-reference model.
+This historical single-detector prototype does not invoke the standalone GeoTIFF exporter. See [`RUNBOOK.md`](RUNBOOK.md) for the current export procedure and its sample-local coordinate limitations.
 
 ---
 
@@ -1571,7 +1550,7 @@ Potential next steps, in dependency order:
 8. Add spectral ROI extraction and energy-resolved raster export.
 9. Add registration-quality plots to the production output.
 10. Establish a scientifically justified coordinate model.
-11. Implement validated GeoTIFF export.
+11. Add QGIS channel-range map generation and integrate exports with sample/ROI linkage.
 12. Add NXstxm or other interoperable scientific export where appropriate.
 13. Add CLI configuration files for reproducible batch processing.
 14. Add release versioning and citation metadata.
@@ -1631,7 +1610,9 @@ Until a release and citation record are created, users should record:
 - CLS SGM beamline acknowledgement appropriate to the associated experiment;
 - related dataset or publication identifiers where available.
 
-Do not cite the repository as a validated GeoTIFF converter until GeoTIFF export and coordinate-reference behavior are implemented and documented.
+The current GeoTIFF products can be opened in QGIS and are documented in
+[`RUNBOOK.md`](RUNBOOK.md). They use sample-local coordinates, not a geographic
+reference system; the stitched SDD channel axis also lacks an eV calibration.
 
 ---
 
