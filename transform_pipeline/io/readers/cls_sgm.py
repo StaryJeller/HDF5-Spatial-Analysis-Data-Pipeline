@@ -22,7 +22,7 @@ def repository_root() -> Path:
 
 
 def default_playtest_scan_dir() -> Path:
-    return repository_root() / "Playtest_model" / "Testmodel_NCo_7_SW"
+    return repository_root() / "Playtest_model" / "Testmodel_1_quadrant"
 
 
 def resolve_scan_dir(scan_dir=None) -> Path:

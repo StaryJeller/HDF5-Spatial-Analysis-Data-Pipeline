@@ -10,6 +10,13 @@ channels:
 dependencies:
   - python>=3.11,<3.13  # Core runtime (required)
   - pip  # Core package installer (required)
+  - h5py
+  - numpy
+  - pillow
+  - rasterio>=1.4
+  - tifffile
+  - xarray
+  - zarr>=3
   - pytest  # Optional: unit testing tool
   - pytest-cov  # Optional: test coverage reporting
   - black  # Optional: automatic code formatting
@@ -25,4 +32,3 @@ dependencies:
   - pip:
       - detect-secrets  # Optional: secret scanning for commits/CI
 prefix: ./envs
-

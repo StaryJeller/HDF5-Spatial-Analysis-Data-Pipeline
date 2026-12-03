@@ -9,7 +9,7 @@ import numpy as np
 
 
 class AffineTransform(NamedTuple):
-    """2D affine transformation [x_out, y_out] = A @ [x_in, y_in, 1]."""
+    """2D affine mapping from (column, row) pixels to physical (x, y)."""
 
     a11: float
     a12: float
@@ -42,13 +42,10 @@ class AffineTransform(NamedTuple):
         return AffineTransform(b11, b12, b21, b22, btx, bty)
 
     def to_gdal_geotransform(self) -> tuple[float, ...]:
-        """Convert to GDAL 6-element geotransform tuple (c_x, pixel_width_x, shear_yx, c_y, shear_xy, pixel_width_y).
+        """Convert to GDAL (x_origin, x_step, x_row_shear, y_origin, y_col_shear, y_step).
 
-        Assumes transformation maps pixel (i, j) in row/column to (x, y) in physical space:
-        x = a11*i + a12*j + tx
-        y = a21*i + a22*j + ty
-
-        GDAL geotransform assumes (c_x, c_y) is the coordinate of pixel (0, 0) corner.
+        The input affine maps pixel (column, row) coordinates. Its translation
+        is the coordinate of the upper-left pixel corner.
         """
         return (self.tx, self.a11, self.a12, self.ty, self.a21, self.a22)
 

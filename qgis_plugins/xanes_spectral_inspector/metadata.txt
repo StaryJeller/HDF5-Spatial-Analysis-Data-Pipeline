@@ -1,0 +1,10 @@
+[general]
+name=SGM XANES Spectral Inspector
+qgisMinimumVersion=3.28
+description=Inspect per-pixel SDD spectra by detector channel or incident energy.
+version=0.2.0
+author=StaryJeller
+category=Raster
+experimental=True
+deprecated=False
+hasProcessingProvider=no

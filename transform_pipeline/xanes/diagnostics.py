@@ -128,7 +128,15 @@ def _scale_uint8(image: np.ndarray, mask: np.ndarray) -> np.ndarray:
     return output
 
 
-def write_energy_contact_sheet(dataset: xr.Dataset, path: Path) -> Path:
+def write_energy_contact_sheet(
+    dataset: xr.Dataset,
+    path: Path,
+    scale_factor: int = 10,
+) -> Path:
+    """Write up to five registered energy maps, enlarged without smoothing."""
+    if not isinstance(scale_factor, int) or scale_factor < 1:
+        raise ValueError("scale_factor must be a positive integer.")
+
     energies = np.asarray(dataset.incident_energy.values, dtype=np.float64)
     indexes = np.unique(np.linspace(0, energies.size - 1, min(5, energies.size), dtype=int))
     images = []
@@ -142,15 +150,24 @@ def write_energy_contact_sheet(dataset: xr.Dataset, path: Path) -> Path:
     label_height = 22
     gap = 4
     rows, columns = images[0].shape
+    panel_width = columns * scale_factor
+    panel_height = rows * scale_factor
     canvas = Image.new(
         "L",
-        (len(images) * columns + (len(images) - 1) * gap, rows + label_height),
+        (
+            len(images) * panel_width + (len(images) - 1) * gap,
+            panel_height + label_height,
+        ),
         color=255,
     )
     draw = ImageDraw.Draw(canvas)
     for panel_index, (image, label) in enumerate(zip(images, labels)):
-        x_offset = panel_index * (columns + gap)
-        canvas.paste(Image.fromarray(image, mode="L"), (x_offset, label_height))
+        x_offset = panel_index * (panel_width + gap)
+        enlarged = Image.fromarray(image, mode="L").resize(
+            (panel_width, panel_height),
+            resample=Image.Resampling.NEAREST,
+        )
+        canvas.paste(enlarged, (x_offset, label_height))
         draw.text((x_offset + 2, 5), label, fill=0)
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
