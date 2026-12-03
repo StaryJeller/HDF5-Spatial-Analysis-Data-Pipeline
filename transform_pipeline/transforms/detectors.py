@@ -1,5 +1,7 @@
 from __future__ import annotations
+
 import numpy as np
+
 from transform_pipeline.core.models import (
     MultiDetectorReconstructionResult,
     MultiDetectorRegistrationResult,
@@ -33,7 +35,6 @@ def combine_registered_detectors(
     if masks.shape != cubes.shape[:3]:
         raise ValueError("validity_masks must match (detector, y, x).")
 
-    # Fusion is restricted to pixels valid for every independently corrected detector.
     combined_mask = np.all(masks, axis=0)
     if mode == "sum":
         combined_cube = np.nansum(cubes, axis=0, dtype=np.float64).astype(np.float32)
@@ -41,7 +42,11 @@ def combine_registered_detectors(
         combined_cube = np.nanmean(cubes, axis=0, dtype=np.float64).astype(np.float32)
     combined_cube[~combined_mask] = np.nan
 
-    combined_total = np.nansum(combined_cube, axis=2, dtype=np.float64).astype(np.float32)
+    combined_total = np.nansum(
+        combined_cube,
+        axis=2,
+        dtype=np.float64,
+    ).astype(np.float32)
     combined_total[~combined_mask] = np.nan
     return combined_cube, combined_total, combined_mask
 
@@ -49,8 +54,15 @@ def combine_registered_detectors(
 def register_detectors(
     reconstruction: MultiDetectorReconstructionResult,
     combination_mode: str = "sum",
+    registration_edge_margin: int | None = None,
 ) -> MultiDetectorRegistrationResult:
-    """Measure and apply an independent subpixel profile for each detector."""
+    """Measure and apply an independent subpixel profile for each detector.
+
+    ``registration_edge_margin`` is forwarded to the row-shift estimator. When
+    omitted, the estimator's established default is preserved for normal-size
+    scans. Small-raster callers, such as the XANES stack pipeline, may supply a
+    smaller validated margin explicitly.
+    """
     registered_cubes: list[np.ndarray] = []
     registered_totals: list[np.ndarray] = []
     masks: list[np.ndarray] = []
@@ -61,7 +73,15 @@ def register_detectors(
         reconstruction.cubes,
         reconstruction.total_counts,
     ):
-        detector_shifts = measure_subpixel_shifts(detector_total)
+        measurement_kwargs = {}
+        if registration_edge_margin is not None:
+            if registration_edge_margin < 0:
+                raise ValueError("registration_edge_margin must be nonnegative.")
+            measurement_kwargs["edge_margin"] = registration_edge_margin
+        detector_shifts = measure_subpixel_shifts(
+            detector_total,
+            **measurement_kwargs,
+        )
         registered = apply_subpixel_registration(detector_cube, detector_shifts)
         shifts_by_detector[detector_id] = detector_shifts
         registered_cubes.append(registered.cube)
