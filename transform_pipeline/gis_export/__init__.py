@@ -28,8 +28,14 @@ from .raster_io import (
     write_geotiff_with_local_crs,
     write_local_affine_tiff,
     create_local_crs_wkt,
+    create_sample_local_crs_wkt,
     write_overview_product,
     write_roi_product,
+)
+from .geotiff_products import (
+    export_fine_stack_geotiff,
+    export_overview_geotiff,
+    export_overview_spectrum_geotiff,
 )
 from .vector_layers import (
     SampleFeature,
@@ -49,8 +55,12 @@ __all__ = [
     "write_geotiff_with_local_crs",
     "write_local_affine_tiff",
     "create_local_crs_wkt",
+    "create_sample_local_crs_wkt",
     "write_overview_product",
     "write_roi_product",
+    "export_overview_geotiff",
+    "export_overview_spectrum_geotiff",
+    "export_fine_stack_geotiff",
     "SampleFeature",
     "QuadrantFeature",
     "ROIFootprintFeature",

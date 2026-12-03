@@ -1,5 +1,8 @@
 h5py
 numpy
 Pillow
+rasterio>=1.4
 tifffile
+xarray
+zarr>=3
 pytest

@@ -7,6 +7,7 @@ import xarray as xr
 from transform_pipeline.xanes.diagnostics import (
     aggregate_detector_spectra,
     collect_registration_quality,
+    write_energy_contact_sheet,
 )
 
 
@@ -62,3 +63,20 @@ def test_aggregate_spectra_respect_validity_mask() -> None:
     assert spectra.shape == (2, 5)
     assert np.all(spectra[0] == 24)
     assert np.all(spectra[1] == 23)
+
+
+def test_energy_contact_sheet_enlarges_pixels_without_changing_aspect(
+    tmp_path: Path,
+) -> None:
+    from PIL import Image
+
+    path = write_energy_contact_sheet(make_dataset(), tmp_path / "contact.png")
+    with Image.open(path) as image:
+        assert image.size == (84, 52)
+
+
+def test_energy_contact_sheet_rejects_nonpositive_scale(tmp_path: Path) -> None:
+    import pytest
+
+    with pytest.raises(ValueError, match="positive integer"):
+        write_energy_contact_sheet(make_dataset(), tmp_path / "contact.png", scale_factor=0)
