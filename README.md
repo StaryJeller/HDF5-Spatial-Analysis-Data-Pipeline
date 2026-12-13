@@ -6,7 +6,7 @@ A reproducible Python pipeline for reconstructing spatial raster products from C
 >
 > The current pipeline supports detector-specific registration, canonical Zarr exports, and coordinate-based mosaicking of multiple quadrant scans. The reproducible four-quadrant procedure and exact output checks are documented in [`RUNBOOK.md`](RUNBOOK.md).
 >
-> A standalone GeoTIFF export command is now available for stitched count maps, optional channel-resolved overview spectra, and fine-stack Zarr products. Raster dimensions, affine transforms, sample-local CRS units, bands, and values are verified with Rasterio/GDAL and the QGIS 3.44 raster-layer API. A small QGIS plugin in `qgis_plugins/xanes_spectral_inspector` plots per-pixel spectra against either detector channel or incident energy and highlights a selected interval; it does not yet generate channel-range maps. See [`RUNBOOK.md`](RUNBOOK.md) for the QGIS layer setup, including how to keep the stitched intensity map visible while sampling its 256-band spectrum. GeoPackage and overview-to-ROI vector linkage remain experimental.
+> A standalone GeoTIFF export command is now available for stitched count maps, optional channel-resolved overview spectra, and fine-stack Zarr products. Raster dimensions, affine transforms, sample-local CRS units, bands, and values are verified with Rasterio/GDAL and the QGIS 3.44 raster-layer API. A QGIS plugin in `qgis_plugins/xanes_spectral_inspector` plots per-pixel spectra against either detector channel or incident energy and highlights a selected interval. See [`RUNBOOK.md`](RUNBOOK.md) for the QGIS layer setup.
 >
 > The detailed sections below retain historical documentation for the earlier single-detector prototype. For current setup, commands, inputs, and expected outputs, follow [`RUNBOOK.md`](RUNBOOK.md).
 
@@ -1593,26 +1593,6 @@ python -m pip freeze > environment-lock.txt
 ```
 
 The current production pipeline does not yet write a complete processing manifest automatically. Until that feature is implemented, retain the shift CSV and record the commit and environment alongside analytical outputs.
-
----
-
-## Citation and acknowledgement
-
-A formal software citation has not yet been defined in this repository.
-
-Until a release and citation record are created, users should record:
-
-- repository name;
-- repository URL;
-- commit hash;
-- access date;
-- software authors or maintainers;
-- CLS SGM beamline acknowledgement appropriate to the associated experiment;
-- related dataset or publication identifiers where available.
-
-The current GeoTIFF products can be opened in QGIS and are documented in
-[`RUNBOOK.md`](RUNBOOK.md). They use sample-local coordinates, not a geographic
-reference system; the stitched SDD channel axis also lacks an eV calibration.
 
 ---
 

@@ -1,9 +1,7 @@
 # Reproducible overview runbook
 
 This runbook takes a new operator from environment setup to a stitched,
-four-quadrant overview output. It describes the currently runnable pipeline;
-it does not claim that the output is a calibrated GeoTIFF or a normalized
-XANES product.
+four-quadrant overview output. It describes the currently runnable pipeline.
 
 ## What this procedure produces
 
@@ -31,9 +29,7 @@ Testmodel_4_quadrant/
 ```
 
 `mosaic.zarr` is the quantitative, coordinate-indexed overview. The PNG is a
-display preview. Neither is a QGIS GeoTIFF. The TIFFs under `prototype_output`
-are useful raster exports, but currently do not contain validated GeoTIFF
-georeferencing.
+display preview.
 
 ## 1. Prepare the input data
 
@@ -97,9 +93,7 @@ The import path should point into this checkout, and `Test-Path` should print
 python -m pytest -q
 ```
 
-Do not continue if this reports failures. The tests validate code behavior;
-they do not replace validation of a new scan's HDF5/binary pairing or scientific
-interpretation.
+Do not continue if this reports failures. The tests validate code behavior.
 
 ## 4. Process and stitch the quadrants
 
@@ -139,8 +133,7 @@ python -m transform_pipeline.quadrant_cli `
 ```
 
 The four scans must already share compatible local X/Y coordinate conventions.
-The stitcher uses those coordinates; it does not infer a sample boundary,
-perform a sample-to-ROI transform, or combine different samples.
+The stitcher uses those coordinates without inferring a sample boundary, sample-to-ROI transform, or cross-combination of different samples.
 
 ## 5. Verify the output
 
@@ -190,17 +183,8 @@ manifest. It is a single-scan reconstruction, not a four-quadrant mosaic.
 
 - The overview pipeline preserves raw detector-channel counts; it does not
   perform validated incident-flux (`I0`) normalization.
-- Ring current has not been established as a valid `I0` proxy. Do not use the
-  provisional normalization output as a final scientific XANES product.
-- A quadrant acquired at one incident energy cannot provide a pixel-wise
-  XANES spectrum.
-- The standalone GeoTIFF procedure below exports the overview intensity map
-  and the fine-stack energy cube with affine transforms and sample-specific
-  local CRS metadata. The files are verified with Rasterio/GDAL; they have not
-  yet been visually inspected in the QGIS desktop canvas. Both files have
-  loaded and returned raster values through the QGIS 3.44 raster-layer API.
-- GeoPackage/vector layers and overview-to-ROI coordinate linkage remain
-  experimental and are not created by this runbook.
+- Ring current has not been established as a valid `I0` proxy. The
+  provisional output should not be used as a final scientific XANES product.
 - Fine-stack ROI-to-overview coordinates and sample geometry must be supplied
   and validated before making linked spatial layers or cross-sample claims.
 
@@ -219,6 +203,8 @@ child directories, each with exactly one `.h5` file and matching SDD files.
 
 **Zarr or xarray import error:** activate the project virtual environment and
 run `python -m pip install -e ".[test]"` again in that same environment.
+
+----------
 
 ## Fine-scale energy-stack procedure
 
@@ -304,12 +290,8 @@ Invoke-Item "Playtest_model\Testmodel_finestack\025057_NCoT_2_SE_pt1_carbon_k_st
 By default, rerunning diagnostics rewrites those report files. To preserve the
 existing reports, select a new destination with `--output-directory`.
 
-These are inspection products, not final spectral normalization. Map panels
-are independently percentile-scaled for visibility; do not compare their
-brightness as absolute counts. This procedure does not apply validated I0
-correction, calibrated SDD channels, energy-reference alignment, or final
-pre-edge/post-edge normalization. Keep raw and diagnostic outputs separate
-from any later scientifically accepted product.
+- These are inspection products, not final spectral normalization. 
+- This procedure does not apply validated I0 correction, calibrated SDD channels, energy-reference alignment, or final pre-edge/post-edge normalization.
 
 ## Export the overview and fine stack to GeoTIFF
 
@@ -318,7 +300,7 @@ fine-stack Zarr. It preserves the samples separately:
 
 - the overview TIFF is one band of stitched registered total counts;
 - an optional spectral overview TIFF has one band per SDD detector channel;
-- the fine-stack TIFF is a 168-band raster, one SDD3 full-channel integrated
+- the fine-stack TIFF is a 168-band raster from one detector, it is a full-channel integrated
   count image per incident energy, with energy recorded in each band
   description and tag;
 - invalid pixels are written as nodata (`-9999`);
@@ -358,14 +340,10 @@ python -m transform_pipeline.geotiff_export_cli `
     --overview-incident-energy-ev 600
 ```
 
-The playtest overview's 600 eV setpoint was supplied by the operator because it
-is absent from the source HDF5 metadata. The export records that provenance in
-the TIFF tags. Only supply this option when the acquisition setpoint is known.
-For the spectral TIFF it is stored as acquisition context; the actual band
-axis remains detector channel. It does not convert channels to eV or normalize
-the counts.
+The playtest overview's 600 eV setpoint was manually selected by the operator because it is absent from the source HDF5 metadata. Only supply this option when the acquisition setpoint is known.
+For the spectral TIFF it is stored as acquisition context; the actual band axis remains detector channel. It does not convert channels to eV or normalize counts.
 
-By default, the TIFFs are written beside their source stores:
+By default, the TIFFs are written beside their source stores:   
 
 ```text
 Testmodel_4_quadrant\stitched_output\mosaic_intensity_georeferenced.tif
@@ -463,7 +441,7 @@ carbon-specific map also requires a validated detector-channel range for the
 carbon feature. The 600 eV acquisition setpoint is not a detector-channel
 calibration.
 
-This view is for exploration, not final spectroscopy: the plotted values are
+This view is for exploration, not final spectroscopy results: the plotted values are
 raw counts without validated I0 correction or background subtraction. The
 stitched SDD channel axis is not calibrated to eV, so it cannot yet report
 eV-calibrated peak positions.
