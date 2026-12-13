@@ -1,5 +1,5 @@
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from transform_pipeline.maintenance.clean import build_cleanup_plan, execute_cleanup
 
@@ -15,7 +15,9 @@ def setup_repo(tmp_path: Path) -> None:
     git(tmp_path, "add", "source.py")
 
 
-def test_workspace_plan_preserves_raw_data_and_generated_outputs(tmp_path: Path) -> None:
+def test_workspace_plan_preserves_raw_data_and_generated_outputs(
+    tmp_path: Path,
+) -> None:
     setup_repo(tmp_path)
     (tmp_path / "example_patch").mkdir()
     (tmp_path / "md_output").mkdir()

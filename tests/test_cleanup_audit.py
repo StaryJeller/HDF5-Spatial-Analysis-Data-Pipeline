@@ -1,5 +1,5 @@
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from transform_pipeline.maintenance import audit_repository
 
@@ -37,5 +37,7 @@ def test_audit_marks_tracked_candidate(tmp_path: Path) -> None:
     git(tmp_path, "add", "-f", "prototype_output/result.npy")
 
     report = audit_repository(tmp_path)
-    candidate = next(item for item in report["candidates"] if item["path"] == "prototype_output")
+    candidate = next(
+        item for item in report["candidates"] if item["path"] == "prototype_output"
+    )
     assert candidate["tracked"] is True

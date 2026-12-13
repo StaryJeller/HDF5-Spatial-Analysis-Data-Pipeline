@@ -1,4 +1,5 @@
 import pytest
+
 from transform_pipeline.stitching.preview import physical_preview_size
 
 

@@ -42,7 +42,9 @@ class AffineTransform(NamedTuple):
         return AffineTransform(b11, b12, b21, b22, btx, bty)
 
     def to_gdal_geotransform(self) -> tuple[float, ...]:
-        """Convert to GDAL (x_origin, x_step, x_row_shear, y_origin, y_col_shear, y_step).
+        """Convert to GDAL geotransform order.
+
+        The result is (x_origin, x_step, x_row_shear, y_origin, y_col_shear, y_step).
 
         The input affine maps pixel (column, row) coordinates. Its translation
         is the coordinate of the upper-left pixel corner.
@@ -103,7 +105,7 @@ class NormalizedSampleGeometry:
         sample_id: Unique sample identifier.
         center_x_mm: Sample center X in millimeters.
         center_y_mm: Sample center Y in millimeters.
-        radius_or_width_mm: For circular: radius; for elliptical: half-width along u axis.
+        radius_or_width_mm: Circular radius or elliptical half-width along u.
         height_or_width_mm: For elliptical samples only; half-height along v axis.
         orientation_deg: Optional rotation angle in degrees (0=no rotation).
         geometry_type: "circular" or "elliptical".
@@ -120,7 +122,8 @@ class NormalizedSampleGeometry:
     def __post_init__(self) -> None:
         if self.geometry_type not in ("circular", "elliptical"):
             raise ValueError(
-                f"geometry_type must be 'circular' or 'elliptical', not {self.geometry_type}"
+                "geometry_type must be 'circular' or 'elliptical', "
+                f"not {self.geometry_type}"
             )
         if self.geometry_type == "elliptical" and self.height_or_width_mm is None:
             raise ValueError("height_or_width_mm required for elliptical geometry")
@@ -212,7 +215,9 @@ class NormalizedSampleGeometry:
         else:  # elliptical
             # Ellipse: (u/a)^2 + (v/b)^2 = 1
             # Distance to edge approximated via ellipse distance metric
-            r_ellipse = np.sqrt((u**2) + (v**2))  # Simple Euclidean; more complex for exact ellipse
+            r_ellipse = np.sqrt(
+                (u**2) + (v**2)
+            )  # Simple Euclidean; more complex for exact ellipse
             edge_dist_norm = 1.0 - r_ellipse
             edge_dist_mm = edge_dist_norm * self.radius_or_width_mm
 

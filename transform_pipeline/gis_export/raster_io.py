@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Mapping, NamedTuple, Sequence
+from typing import NamedTuple
 
 import numpy as np
 import rasterio
@@ -181,7 +182,7 @@ def create_local_crs_wkt(
 
 
 def create_sample_local_crs_wkt(sample_id: str, units: str = "mm") -> str:
-    """Create a sample-specific engineering CRS with units recognized by QGIS."""
+    """Create a synthetic projected CRS for QGIS, not a geodetic reference."""
     unit_map = {
         "mm": ("millimetre", 0.001),
         "micron": ("micron", 1e-6),
@@ -226,7 +227,7 @@ def write_overview_product(
         overwrite: If False, raise error if file exists.
     """
     descriptions = {
-        "intensity": f"Quadrant overview SDD3 intensity, sample {sample_id}",
+        "intensity": f"Quadrant overview intensity, sample {sample_id}",
         "feature_class": f"Spatial feature class map, sample {sample_id}",
         "validity_mask": f"Pixel validity mask, sample {sample_id}",
         "edge_distance": f"Distance to sample edge (mm), sample {sample_id}",

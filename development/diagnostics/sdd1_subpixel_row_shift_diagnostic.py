@@ -1,18 +1,15 @@
-from pathlib import Path
 import csv
 import json
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
-
 
 # ============================================================
 # Configuration
 # ============================================================
 
-SCAN_DIR = Path(
-    r"FILE_PATH"
-)
+SCAN_DIR = Path(r"FILE_PATH")
 OUTPUT_DIR = SCAN_DIR / "prototype_output"
 
 CUBE_FILE = OUTPUT_DIR / "sdd1_spectral_cube.npy"
@@ -38,6 +35,7 @@ LOW_INFORMATION_EPSILON = 1e-12
 # ============================================================
 # Helpers
 # ============================================================
+
 
 def pearson_correlation(a: np.ndarray, b: np.ndarray) -> float:
     a = np.asarray(a, dtype=np.float64)
@@ -121,9 +119,7 @@ def quadratic_peak_refinement(
     offset_in_steps = float(np.clip(offset_in_steps, -1.0, 1.0))
 
     refined_shift = float(shifts[peak_index] + offset_in_steps * SHIFT_STEP)
-    refined_score = float(
-        y_center - 0.25 * (y_left - y_right) * offset_in_steps
-    )
+    refined_score = float(y_center - 0.25 * (y_left - y_right) * offset_in_steps)
 
     return refined_shift, refined_score
 
@@ -161,9 +157,7 @@ if not CUBE_FILE.is_file():
 
 cube = np.load(CUBE_FILE, mmap_mode="r")
 if cube.ndim != 3 or cube.shape[2] != 256:
-    raise ValueError(
-        f"Expected cube shape (rows, columns, 256), found {cube.shape}."
-    )
+    raise ValueError(f"Expected cube shape (rows, columns, 256), found {cube.shape}.")
 
 rows, columns, channels = cube.shape
 if rows < 3:
@@ -200,9 +194,7 @@ records = []
 
 for output_index, row_index in enumerate(odd_rows):
     moving_row = summed_image[row_index]
-    reference_row = 0.5 * (
-        summed_image[row_index - 1] + summed_image[row_index + 1]
-    )
+    reference_row = 0.5 * (summed_image[row_index - 1] + summed_image[row_index + 1])
 
     scores = np.array(
         [
@@ -278,7 +270,7 @@ smoothed_shifts = gaussian_weighted_smooth(
     SMOOTHING_SIGMA_ODD_ROWS,
 )
 
-for record, smoothed_shift in zip(records, smoothed_shifts):
+for record, smoothed_shift in zip(records, smoothed_shifts, strict=False):
     record["smoothed_fractional_shift"] = float(smoothed_shift)
 
 

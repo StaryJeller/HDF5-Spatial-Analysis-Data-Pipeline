@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import csv
-from dataclasses import asdict, dataclass
 import json
-from pathlib import Path
 import re
+from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
 import h5py
@@ -17,12 +17,22 @@ from transform_pipeline.xanes.discovery import (
 )
 
 MONITOR_PATTERNS = {
-    "incident_energy": re.compile(r"(^|[^a-z])(energy|ev|mono|monochromator)([^a-z]|$)", re.I),
-    "i0": re.compile(r"(^|[^a-z])(i0|i_0|incident.?flux|upstream|photodiode)([^a-z]|$)", re.I),
-    "ring_current": re.compile(r"(^|[^a-z])(ring.?current|beam.?current)([^a-z]|$)", re.I),
-    "dwell_time": re.compile(r"(^|[^a-z])(dwell|integration.?time|count.?time|exposure)([^a-z]|$)", re.I),
+    "incident_energy": re.compile(
+        r"(^|[^a-z])(energy|ev|mono|monochromator)([^a-z]|$)", re.I
+    ),
+    "i0": re.compile(
+        r"(^|[^a-z])(i0|i_0|incident.?flux|upstream|photodiode)([^a-z]|$)", re.I
+    ),
+    "ring_current": re.compile(
+        r"(^|[^a-z])(ring.?current|beam.?current)([^a-z]|$)", re.I
+    ),
+    "dwell_time": re.compile(
+        r"(^|[^a-z])(dwell|integration.?time|count.?time|exposure)([^a-z]|$)", re.I
+    ),
     "timestamp": re.compile(r"(^|[^a-z])(time|timestamp|date)([^a-z]|$)", re.I),
-    "transmission": re.compile(r"(^|[^a-z])(it|i1|transmission|downstream)([^a-z]|$)", re.I),
+    "transmission": re.compile(
+        r"(^|[^a-z])(it|i1|transmission|downstream)([^a-z]|$)", re.I
+    ),
     "x": re.compile(r"(^|[^a-z])(x|sample.?x|motor.?x)([^a-z]|$)", re.I),
     "y": re.compile(r"(^|[^a-z])(y|sample.?y|motor.?y)([^a-z]|$)", re.I),
 }
@@ -43,7 +53,11 @@ def _json_value(value: Any) -> Any:
     if isinstance(value, np.ndarray):
         if value.size <= 32:
             return [_json_value(item) for item in value.tolist()]
-        return {"shape": list(value.shape), "dtype": str(value.dtype), "preview": [_json_value(item) for item in value.flat[:8]]}
+        return {
+            "shape": list(value.shape),
+            "dtype": str(value.dtype),
+            "preview": [_json_value(item) for item in value.flat[:8]],
+        }
     if isinstance(value, np.generic):
         return _json_value(value.item())
     if isinstance(value, (str, int, float, bool)) or value is None:
@@ -59,19 +73,35 @@ def inventory_hdf5(path: Path) -> list[Hdf5Record]:
     records: list[Hdf5Record] = []
     with h5py.File(path, "r") as handle:
         records.append(Hdf5Record("/", "group", None, None, _attributes(handle)))
+
         def visit(name: str, obj) -> None:
             object_path = "/" + name
             if isinstance(obj, h5py.Dataset):
-                records.append(Hdf5Record(object_path, "dataset", list(obj.shape), str(obj.dtype), _attributes(obj)))
+                records.append(
+                    Hdf5Record(
+                        object_path,
+                        "dataset",
+                        list(obj.shape),
+                        str(obj.dtype),
+                        _attributes(obj),
+                    )
+                )
             elif isinstance(obj, h5py.Group):
-                records.append(Hdf5Record(object_path, "group", None, None, _attributes(obj)))
+                records.append(
+                    Hdf5Record(object_path, "group", None, None, _attributes(obj))
+                )
+
         handle.visititems(visit)
     return records
 
 
 def _matches(name: str) -> list[str]:
     normalized = name.replace(".", "_").replace("-", "_")
-    return [label for label, pattern in MONITOR_PATTERNS.items() if pattern.search(normalized)]
+    return [
+        label
+        for label, pattern in MONITOR_PATTERNS.items()
+        if pattern.search(normalized)
+    ]
 
 
 def _parse_numeric(value: str) -> float | None:
@@ -94,7 +124,11 @@ def inspect_flyer_csv(acquisition: EnergyAcquisition) -> dict:
     columns = []
     for name in fieldnames:
         raw_values = [row.get(name, "") for row in rows]
-        numeric_values = [value for value in (_parse_numeric(item) for item in raw_values) if value is not None]
+        numeric_values = [
+            value
+            for value in (_parse_numeric(item) for item in raw_values)
+            if value is not None
+        ]
         record = {
             "name": name,
             "candidate_roles": _matches(name),
@@ -123,8 +157,14 @@ def inspect_flyer_csv(acquisition: EnergyAcquisition) -> dict:
     }
 
 
-def _candidate_value(csv_record: dict, role: str) -> tuple[str | None, float | None, str]:
-    matches = [column for column in csv_record["columns"] if role in column["candidate_roles"] and column.get("numeric_count", 0) > 0]
+def _candidate_value(
+    csv_record: dict, role: str
+) -> tuple[str | None, float | None, str]:
+    matches = [
+        column
+        for column in csv_record["columns"]
+        if role in column["candidate_roles"] and column.get("numeric_count", 0) > 0
+    ]
     if len(matches) == 1:
         column = matches[0]
         return column["name"], column["numeric_summary"]["median"], "single_candidate"
@@ -143,7 +183,14 @@ def build_monitor_table(csv_records: list[dict]) -> list[dict]:
             "flyer_csv": record["csv_path"],
             "flyer_row_count": record["row_count"],
         }
-        for role in ("incident_energy", "i0", "ring_current", "dwell_time", "timestamp", "transmission"):
+        for role in (
+            "incident_energy",
+            "i0",
+            "ring_current",
+            "dwell_time",
+            "timestamp",
+            "transmission",
+        ):
             column, value, status = _candidate_value(record, role)
             row[f"{role}_column"] = column or ""
             row[f"{role}_median"] = "" if value is None else value
@@ -156,7 +203,11 @@ def merge_hdf5_monitor_values(
     monitor_rows: list[dict],
     hdf5_path: Path,
 ) -> list[dict]:
-    """Merge stack-level HDF5 energy and ring-current values into the table."""
+    """Pair HDF5 arrays with zero-based flyer indexes, not energy-sorted rows.
+
+    This assumes the flyer index identifies the corresponding HDF5 array
+    position. Confirm that relationship for each acquisition.
+    """
     with h5py.File(hdf5_path, "r") as handle:
         reported_energy = np.asarray(handle["/map_data/energy"], dtype=np.float64)
         ring_current = np.asarray(
@@ -176,14 +227,21 @@ def merge_hdf5_monitor_values(
         raise ValueError(
             "HDF5 ring-current count does not match flyer acquisition count."
         )
+    indexes = [row["acquisition_index"] for row in monitor_rows]
+    if sorted(indexes) != list(range(len(monitor_rows))):
+        raise ValueError(
+            "Flyer acquisition indexes must uniquely cover the zero-based HDF5 "
+            "array positions."
+        )
 
     output = []
-    for position, row in enumerate(monitor_rows):
+    for row in monitor_rows:
+        position = row["acquisition_index"]
         merged = dict(row)
+        merged["hdf5_pairing_status"] = "assumed_flyer_index_matches_hdf5_position"
         merged["reported_energy_ev_hdf5"] = float(reported_energy[position])
-        merged["energy_axis_difference_ev"] = (
-            float(reported_energy[position])
-            - float(row["incident_energy_ev_folder"])
+        merged["energy_axis_difference_ev"] = float(reported_energy[position]) - float(
+            row["incident_energy_ev_folder"]
         )
         merged["ring_current_hdf5"] = float(ring_current[position])
         merged["ring_current_hdf5_status"] = (
@@ -191,17 +249,19 @@ def merge_hdf5_monitor_values(
             if np.isfinite(ring_current[position])
             else "invalid"
         )
-        merged["dwell_time_s_hdf5"] = (
-            None if dwell_time is None else float(dwell_time)
-        )
+        merged["dwell_time_s_hdf5"] = None if dwell_time is None else float(dwell_time)
         merged["timestamp_status"] = "not_found"
         output.append(merged)
     return output
 
 
-def run_acquisition_metadata_inventory(stack_root: Path, output_directory: Path | None = None) -> dict:
+def run_acquisition_metadata_inventory(
+    stack_root: Path, output_directory: Path | None = None
+) -> dict:
     stack_root = Path(stack_root).resolve()
-    output_directory = Path(output_directory or stack_root / "processed_output" / "acquisition_metadata")
+    output_directory = Path(
+        output_directory or stack_root / "processed_output" / "acquisition_metadata"
+    )
     output_directory.mkdir(parents=True, exist_ok=True)
     hdf5_path = discover_stack_hdf5(stack_root)
     acquisitions = discover_energy_acquisitions(stack_root)
@@ -211,16 +271,22 @@ def run_acquisition_metadata_inventory(stack_root: Path, output_directory: Path 
         "file": str(hdf5_path),
         "records": [asdict(record) for record in hdf5_records],
         "candidate_paths": {
-            role: [record.path for record in hdf5_records if role in _matches(record.path)]
+            role: [
+                record.path for record in hdf5_records if role in _matches(record.path)
+            ]
             for role in MONITOR_PATTERNS
         },
     }
     hdf5_inventory_path = output_directory / "hdf5_inventory.json"
-    hdf5_inventory_path.write_text(json.dumps(hdf5_payload, indent=2) + "\n", encoding="utf-8")
+    hdf5_inventory_path.write_text(
+        json.dumps(hdf5_payload, indent=2) + "\n", encoding="utf-8"
+    )
 
     csv_records = [inspect_flyer_csv(item) for item in acquisitions]
     flyer_inventory_path = output_directory / "flyer_column_inventory.json"
-    flyer_inventory_path.write_text(json.dumps(csv_records, indent=2) + "\n", encoding="utf-8")
+    flyer_inventory_path.write_text(
+        json.dumps(csv_records, indent=2) + "\n", encoding="utf-8"
+    )
 
     monitor_rows = build_monitor_table(csv_records)
     monitor_rows = merge_hdf5_monitor_values(monitor_rows, hdf5_path)
@@ -233,7 +299,9 @@ def run_acquisition_metadata_inventory(stack_root: Path, output_directory: Path 
     schema_signatures: dict[tuple[str, ...], list[float]] = {}
     for record in csv_records:
         signature = tuple(column["name"] for column in record["columns"])
-        schema_signatures.setdefault(signature, []).append(record["incident_energy_ev_folder"])
+        schema_signatures.setdefault(signature, []).append(
+            record["incident_energy_ev_folder"]
+        )
 
     summary = {
         "stack_root": str(stack_root),
@@ -243,7 +311,12 @@ def run_acquisition_metadata_inventory(stack_root: Path, output_directory: Path 
         "energy_max_ev": max(item.incident_energy_ev for item in acquisitions),
         "unique_flyer_schema_count": len(schema_signatures),
         "flyer_schemas": [
-            {"columns": list(columns), "energy_count": len(energies), "first_energy_ev": min(energies), "last_energy_ev": max(energies)}
+            {
+                "columns": list(columns),
+                "energy_count": len(energies),
+                "first_energy_ev": min(energies),
+                "last_energy_ev": max(energies),
+            }
             for columns, energies in schema_signatures.items()
         ],
         "candidate_status_counts": {
@@ -251,9 +324,18 @@ def run_acquisition_metadata_inventory(stack_root: Path, output_directory: Path 
                 status: sum(row[f"{role}_status"] == status for row in monitor_rows)
                 for status in ("single_candidate", "multiple_candidates", "not_found")
             }
-            for role in ("incident_energy", "i0", "ring_current", "dwell_time", "timestamp", "transmission")
+            for role in (
+                "incident_energy",
+                "i0",
+                "ring_current",
+                "dwell_time",
+                "timestamp",
+                "transmission",
+            )
         },
-        "transformation_policy": "read-only inventory; no scientific values transformed",
+        "transformation_policy": (
+            "read-only inventory; no scientific values transformed"
+        ),
         "outputs": {
             "hdf5_inventory": str(hdf5_inventory_path),
             "flyer_column_inventory": str(flyer_inventory_path),

@@ -1,8 +1,11 @@
 from __future__ import annotations
+
 import json
 from pathlib import Path
+
 import numpy as np
 from PIL import Image, ImageDraw
+
 from transform_pipeline.io.writers.tiff import (
     calculate_shared_preview_limits,
     make_uint8_preview_with_limits,
@@ -19,6 +22,7 @@ def write_detector_manifest(
     combination_mode: str,
     cube_shape: tuple[int, ...],
     channels: int,
+    save_cubes: bool,
 ) -> None:
     payload = {
         "detector_ids": list(detector_ids),
@@ -27,6 +31,7 @@ def write_detector_manifest(
         "per_detector_cube_shape": list(cube_shape),
         "detector_count": len(detector_ids),
         "channels": channels,
+        "save_cubes": save_cubes,
         "input_dtype": "<u4",
         "registered_dtype": "float32",
         "registration_policy": (
@@ -84,21 +89,30 @@ def write_detector_outputs(output_dir, reconstruction, registration, save_cubes)
     if registration.combined_cube is not None:
         combined_dir = output_dir / "combined"
         combined_dir.mkdir(parents=True, exist_ok=True)
-        np.save(combined_dir / "combined_total_counts_registered.npy", registration.combined_total_counts)
+        np.save(
+            combined_dir / "combined_total_counts_registered.npy",
+            registration.combined_total_counts,
+        )
         write_float_tiff(
             combined_dir / "combined_total_counts_registered_float32.tif",
             registration.combined_total_counts,
-            f"Fusion after independent detector registration ({registration.combination_mode})",
+            "Fusion after independent detector registration "
+            f"({registration.combination_mode})",
         )
         write_validity_mask(
             combined_dir / "combined_validity_mask.tif",
             registration.combined_validity_mask,
         )
         if save_cubes:
-            np.save(combined_dir / "combined_cube_registered.npy", registration.combined_cube)
+            np.save(
+                combined_dir / "combined_cube_registered.npy",
+                registration.combined_cube,
+            )
 
 
-def write_detector_comparison_grid(path, original_totals, corrected_totals, corrected_masks, detector_ids):
+def write_detector_comparison_grid(
+    path, original_totals, corrected_totals, corrected_masks, detector_ids
+):
     original_totals = np.asarray(original_totals)
     corrected_totals = np.asarray(corrected_totals)
     corrected_masks = np.asarray(corrected_masks, dtype=bool)
@@ -112,7 +126,10 @@ def write_detector_comparison_grid(path, original_totals, corrected_totals, corr
     panel_height = rows + label_height
     canvas = Image.new(
         "L",
-        (columns * 2 + divider, detector_count * panel_height + (detector_count - 1) * gap),
+        (
+            columns * 2 + divider,
+            detector_count * panel_height + (detector_count - 1) * gap,
+        ),
         color=255,
     )
     draw = ImageDraw.Draw(canvas)
@@ -125,10 +142,17 @@ def write_detector_comparison_grid(path, original_totals, corrected_totals, corr
             corrected_totals[index], corrected_masks[index], low, high
         )
         canvas.paste(Image.fromarray(original, mode="L"), (0, top + label_height))
-        canvas.paste(Image.fromarray(corrected, mode="L"), (columns + divider, top + label_height))
+        canvas.paste(
+            Image.fromarray(corrected, mode="L"),
+            (columns + divider, top + label_height),
+        )
         draw.text((6, top + 6), f"{detector_id}: ORIGINAL", fill=0)
-        draw.text((columns + divider + 6, top + 6), f"{detector_id}: OWN CORRECTION", fill=0)
-        draw.rectangle([(columns, top), (columns + divider - 1, top + panel_height - 1)], fill=128)
+        draw.text(
+            (columns + divider + 6, top + 6), f"{detector_id}: OWN CORRECTION", fill=0
+        )
+        draw.rectangle(
+            [(columns, top), (columns + divider - 1, top + panel_height - 1)], fill=128
+        )
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(path)

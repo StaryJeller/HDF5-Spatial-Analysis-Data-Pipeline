@@ -13,7 +13,10 @@ from transform_pipeline.xanes import (
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Convert a CLS SGM incident-energy stack into a registered hyperspectral Zarr dataset."
+        description=(
+            "Convert a CLS SGM incident-energy stack into a registered "
+            "hyperspectral Zarr dataset."
+        )
     )
     parser.add_argument("stack_root", type=Path)
     parser.add_argument("--output", type=Path, default=None)
@@ -31,7 +34,9 @@ def main() -> None:
     if args.overwrite and args.resume:
         raise ValueError("Choose either --overwrite or --resume, not both.")
     stack_root = args.stack_root.resolve()
-    output = args.output or stack_root / "processed_output" / "canonical_xanes_stack.zarr"
+    output = (
+        args.output or stack_root / "processed_output" / "canonical_xanes_stack.zarr"
+    )
     acquisitions = discover_energy_acquisitions(stack_root)
     selected = select_acquisitions(
         acquisitions,
@@ -40,7 +45,9 @@ def main() -> None:
         max_energies=args.max_energies,
     )
     manifest = process_energy_stack(
-        stack_root, selected, output,
+        stack_root,
+        selected,
+        output,
         combination_mode=args.combine,
         overwrite=args.overwrite,
         resume=args.resume,

@@ -1,7 +1,10 @@
 from __future__ import annotations
+
 from dataclasses import dataclass
 from pathlib import Path
+
 import numpy as np
+
 
 @dataclass(frozen=True)
 class RasterGeometry:
@@ -9,6 +12,7 @@ class RasterGeometry:
     columns: int
     x_axis: np.ndarray
     y_axis: np.ndarray
+
 
 @dataclass(frozen=True)
 class ShiftMeasurement:
@@ -19,11 +23,13 @@ class ShiftMeasurement:
     zero_correlation: float
     correlation_gain: float
 
+
 @dataclass
 class ReconstructionResult:
     cube: np.ndarray
     total_counts: np.ndarray
     geometry: RasterGeometry
+
 
 @dataclass
 class RegistrationResult:
@@ -32,6 +38,7 @@ class RegistrationResult:
     validity_mask: np.ndarray
     shifts: list[ShiftMeasurement]
 
+
 @dataclass
 class MultiDetectorReconstructionResult:
     detector_ids: tuple[str, ...]
@@ -39,6 +46,7 @@ class MultiDetectorReconstructionResult:
     cubes: np.ndarray
     total_counts: np.ndarray
     geometry: RasterGeometry
+
 
 @dataclass
 class MultiDetectorRegistrationResult:

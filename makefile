@@ -1,55 +1,32 @@
-# CMSE Project Commands
-#
-# Run:
-#     make help
-#
-# after activating your environment.
+PYTHON ?= python
+DOC_MODULES = transform_pipeline.pipeline transform_pipeline.quadrant_pipeline \
+	transform_pipeline.io.readers.cls_sgm transform_pipeline.stitching.coordinate \
+	transform_pipeline.stitching.mosaic transform_pipeline.xanes.discovery \
+	transform_pipeline.xanes.processing transform_pipeline.gis_export.geotiff_products
 
-PACKAGE = transform_pipeline
+.PHONY: help init lint format test check docs
 
 help:
-	@echo ""
-	@echo "Available commands:"
-	@echo ""
-	@echo "  make init       Create/update environment"
-	@echo "  make lint       Check code with Ruff"
-	@echo "  make format     Format code with Ruff"
-	@echo "  make test       Run tests"
-	@echo "  make type       Run MyPy"
-	@echo "  make docs       Build documentation"
-	@echo "  make check      Run lint and tests"
-	@echo "  make clean      Remove generated files"
-	@echo ""
+	@echo "make init    Install the project and review tools in the active environment"
+	@echo "make check   Run Ruff and pytest"
+	@echo "make docs    Generate API documentation in docs/"
+	@echo "make lint    Run Ruff"
+	@echo "make format  Format Python files with Ruff"
+	@echo "make test    Run pytest"
 
 init:
-	conda env create --prefix=./.envs -f environment.yml || \
-	conda env update --prefix=./.envs -f environment.yml --prune
+	$(PYTHON) -m pip install -e ".[test,docs]"
 
 lint:
-	ruff check .
+	$(PYTHON) -m ruff check .
 
 format:
-	ruff format .
+	$(PYTHON) -m ruff format .
 
 test:
-	pytest -v
-
-type:
-	mypy $(PACKAGE)
-
-docs:
-	rm -rf docs
-	pdoc -o docs $(PACKAGE)
+	$(PYTHON) -m pytest -q
 
 check: lint test
 
-check-full: lint type test
-
-clean:
-	rm -rf docs
-	rm -rf .pytest_cache
-	rm -rf .mypy_cache
-	rm -rf .ruff_cache
-	find . -type d -name __pycache__ -exec rm -rf {} +
-
-.PHONY: help init lint format test type docs check check-full clean
+docs:
+	$(PYTHON) -m pdoc -o docs $(DOC_MODULES)

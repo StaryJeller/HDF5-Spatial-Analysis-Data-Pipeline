@@ -9,13 +9,10 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
-from transform_pipeline.gis_export.raster_io import (
-    write_geotiff_with_local_crs,
-    write_local_affine_tiff,
-    write_overview_product,
-    write_roi_product,
-)
 from transform_pipeline.gis_export.coordinates import AffineTransform
+from transform_pipeline.gis_export.raster_io import (
+    write_local_affine_tiff,
+)
 
 
 def write_geotiff(
@@ -36,8 +33,7 @@ def write_geotiff(
     Args:
         path: Output file path (.tif or .tiff).
         data: 2D image array or DataArray.
-        affine_transform: AffineTransform mapping pixels to (x_mm, y_mm).
-                          If None, identity transform is used.
+        affine_transform: Required transform mapping pixels to (x_mm, y_mm).
         description: Descriptive metadata.
         sample_id: Sample identifier (for file naming and metadata).
         roi_id: ROI identifier (if product is from a targeted fine-stack).
@@ -51,7 +47,8 @@ def write_geotiff(
     if affine_transform is None:
         raise ValueError(
             "affine_transform is required for spatially correct GeoTIFF export. "
-            "Use AffineTransform(...) or write_overview_product()/write_roi_product() helpers."
+            "Use AffineTransform(...) or "
+            "write_overview_product()/write_roi_product() helpers."
         )
 
     write_local_affine_tiff(
@@ -62,4 +59,3 @@ def write_geotiff(
         units="mm",
         overwrite=overwrite,
     )
-

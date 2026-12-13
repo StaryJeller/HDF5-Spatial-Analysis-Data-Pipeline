@@ -29,6 +29,10 @@ dependencies = [
 [project.optional-dependencies]
 test = [
     "pytest",
+    "ruff",
+]
+docs = [
+    "pdoc",
 ]
 
 
@@ -49,6 +53,10 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+# The standalone QGIS plugin may run with Python older than 3.10.
+"qgis_plugins/**/*.py" = ["B905"]
 
 
 [tool.mypy]

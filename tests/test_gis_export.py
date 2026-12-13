@@ -11,7 +11,6 @@ from transform_pipeline.gis_export import (
     LocalCoordinateSystem,
     NormalizedSampleGeometry,
     ROILinkageManifest,
-    write_local_affine_tiff,
     ROILinkageManifestManager,
 )
 

@@ -8,7 +8,10 @@ from transform_pipeline.xanes.normalization import derive_normalized_xanes
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Apply the selected baseline normalization to an SDD3 primary-peak XANES store."
+        description=(
+            "Apply the selected baseline normalization to an SDD3 "
+            "primary-peak XANES store."
+        )
     )
     parser.add_argument("source_store", type=Path)
     parser.add_argument("--output-store", type=Path, default=None)
@@ -21,10 +24,7 @@ def main() -> None:
         args.overwrite,
     )
     print(f"Output store: {result['output_store']}")
-    print(
-        "Windows: "
-        f"{result['pre_edge_window']} and {result['post_edge_window']}"
-    )
+    print(f"Windows: {result['pre_edge_window']} and {result['post_edge_window']}")
     print(f"Quality pixels: {result['quality_pixel_fraction']:.6f}")
     print(f"Dimensions: {result['dimensions']}")
 

@@ -15,14 +15,17 @@ from transform_pipeline.io.readers.cls_sgm import default_playtest_scan_dir
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Build and export a canonical labeled dataset from validated pipeline outputs."
+        description=(
+            "Build and export a canonical labeled dataset from validated "
+            "pipeline outputs."
+        )
     )
     parser.add_argument(
         "output_dir",
         type=Path,
         nargs="?",
         default=None,
-        help="Defaults to Playtest_model/Testmodel_NCo_7_SW/prototype_output",
+        help="Defaults to Playtest_model/Testmodel_1_quadrant/prototype_output",
     )
     parser.add_argument(
         "--zarr-path",
@@ -45,7 +48,9 @@ def main() -> None:
     zarr_path = args.zarr_path or output_dir / "canonical_sgm.zarr"
 
     dataset = build_canonical_dataset(output_dir)
-    summary_path = write_dataset_summary(dataset, output_dir / "canonical_dataset_summary.json")
+    summary_path = write_dataset_summary(
+        dataset, output_dir / "canonical_dataset_summary.json"
+    )
     write_canonical_zarr(dataset, zarr_path, overwrite=args.overwrite)
 
     if args.verify_roundtrip:

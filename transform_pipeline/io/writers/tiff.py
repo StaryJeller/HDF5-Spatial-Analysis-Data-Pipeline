@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import csv
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 import numpy as np
 import tifffile
@@ -51,6 +51,8 @@ def make_uint8_preview(
 
     low = float(np.percentile(values, low_percentile))
     high = float(np.percentile(values, high_percentile))
+    if high == low:
+        low, high = float(values.min()), float(values.max())
     return make_uint8_preview_with_limits(image, mask, low, high)
 
 
@@ -71,7 +73,7 @@ def calculate_shared_preview_limits(
         raise ValueError("images and validity_masks must have the same length")
 
     valid_value_sets: list[np.ndarray] = []
-    for image, validity_mask in zip(images, validity_masks):
+    for image, validity_mask in zip(images, validity_masks, strict=False):
         image = np.asarray(image)
         validity_mask = np.asarray(validity_mask, dtype=bool)
         if image.shape != validity_mask.shape:
@@ -86,7 +88,9 @@ def calculate_shared_preview_limits(
     combined = np.concatenate(valid_value_sets)
     low = float(np.percentile(combined, low_percentile))
     high = float(np.percentile(combined, high_percentile))
-    if not high > low:
+    if high == low:
+        low, high = float(combined.min()), float(combined.max())
+    if high < low:
         raise ValueError(f"Invalid shared preview range: low={low}, high={high}")
     return low, high
 
@@ -102,8 +106,12 @@ def make_uint8_preview_with_limits(
     validity_mask = np.asarray(validity_mask, dtype=bool)
     if image.shape != validity_mask.shape:
         raise ValueError("image and validity_mask must have the same shape")
-    if not high > low:
+    if not np.isfinite(low) or not np.isfinite(high) or high < low:
         raise ValueError(f"Invalid preview range: low={low}, high={high}")
+    if high == low:
+        return (validity_mask & np.isfinite(image) & (image >= low)).astype(
+            np.uint8
+        ) * 255
 
     scaled = np.clip((image - low) / (high - low), 0.0, 1.0)
     scaled = np.nan_to_num(scaled, nan=0.0, posinf=1.0, neginf=0.0)

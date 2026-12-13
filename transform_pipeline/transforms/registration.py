@@ -41,12 +41,14 @@ def score_shift(
 def quadratic_peak(shifts, scores, index, step) -> tuple[float, float]:
     if index == 0 or index == scores.size - 1:
         return float(shifts[index]), float(scores[index])
-    left, center, right = scores[index - 1:index + 2]
+    left, center, right = scores[index - 1 : index + 2]
     denominator = left - 2.0 * center + right
     if not np.all(np.isfinite([left, center, right])) or abs(denominator) <= 1e-12:
         return float(shifts[index]), float(scores[index])
     offset = float(np.clip(0.5 * (left - right) / denominator, -1.0, 1.0))
-    return float(shifts[index] + offset * step), float(center - 0.25 * (left - right) * offset)
+    return float(shifts[index] + offset * step), float(
+        center - 0.25 * (left - right) * offset
+    )
 
 
 def gaussian_weighted_smooth(values, weights, sigma) -> np.ndarray:
@@ -107,14 +109,18 @@ def measure_subpixel_shifts(
     for row_index in odd_rows:
         moving = total_counts[row_index].astype(np.float64)
         reference = _reference_for_odd_row(total_counts, int(row_index))
-        scores = np.array([
-            score_shift(moving, reference, float(candidate), edge_margin)
-            for candidate in candidates
-        ])
+        scores = np.array(
+            [
+                score_shift(moving, reference, float(candidate), edge_margin)
+                for candidate in candidates
+            ]
+        )
         if not np.any(np.isfinite(scores)):
             raise ValueError(f"No finite correlation scores for odd row {row_index}.")
         best_index = int(np.nanargmax(scores))
-        refined_shift, peak_score = quadratic_peak(candidates, scores, best_index, shift_step)
+        refined_shift, peak_score = quadratic_peak(
+            candidates, scores, best_index, shift_step
+        )
         zero_score = float(scores[zero_index])
         raw_shifts.append(refined_shift)
         peak_scores.append(peak_score)
@@ -138,7 +144,13 @@ def measure_subpixel_shifts(
             correlation_gain=float(gain),
         )
         for row, raw, smooth, peak, zero, gain in zip(
-            odd_rows, raw_array, smoothed, peak_scores, zero_scores, gain_array
+            odd_rows,
+            raw_array,
+            smoothed,
+            peak_scores,
+            zero_scores,
+            gain_array,
+            strict=False,
         )
     ]
 
@@ -168,7 +180,9 @@ def shift_spectral_row(
     right_weight = (positions - left).astype(np.float32)
     left_weight = 1.0 - right_weight
     source = np.asarray(row, dtype=np.float32)
-    output[valid] = source[left] * left_weight[:, None] + source[right] * right_weight[:, None]
+    output[valid] = (
+        source[left] * left_weight[:, None] + source[right] * right_weight[:, None]
+    )
     return output, valid
 
 

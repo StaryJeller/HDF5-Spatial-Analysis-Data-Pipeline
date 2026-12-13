@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
-import re
 
 ENERGY_PATTERN = re.compile(r"_(?P<whole>\d+)_(?P<fraction>\d+)eV$", re.IGNORECASE)
 
@@ -19,7 +19,9 @@ class EnergyAcquisition:
 def parse_incident_energy(directory_name: str) -> float:
     match = ENERGY_PATTERN.search(directory_name)
     if match is None:
-        raise ValueError(f"Cannot parse incident energy from directory: {directory_name}")
+        raise ValueError(
+            f"Cannot parse incident energy from directory: {directory_name}"
+        )
     fraction_text = match.group("fraction")
     return float(match.group("whole")) + int(fraction_text) / (10 ** len(fraction_text))
 
@@ -35,7 +37,8 @@ def discover_stack_hdf5(stack_root: Path) -> Path:
     matches = sorted(Path(stack_root).glob("*_stack_data.h5"))
     if len(matches) != 1:
         raise ValueError(
-            f"Expected exactly one *_stack_data.h5 in {stack_root}; found {len(matches)}."
+            f"Expected exactly one *_stack_data.h5 in {stack_root}; "
+            f"found {len(matches)}."
         )
     return matches[0]
 
@@ -62,7 +65,10 @@ def discover_energy_acquisitions(
         csv_files = sorted(directory.glob("mcc_flyer_*.csv"))
         detector_files = tuple(sorted(directory.glob(detector_pattern)))
         if len(csv_files) != 1:
-            raise ValueError(f"{directory.name}: expected one mcc_flyer_*.csv; found {len(csv_files)}.")
+            raise ValueError(
+                f"{directory.name}: expected one mcc_flyer_*.csv; "
+                f"found {len(csv_files)}."
+            )
         if len(detector_files) != expected_detector_count:
             raise ValueError(
                 f"{directory.name}: expected {expected_detector_count} detector files; "
@@ -70,7 +76,9 @@ def discover_energy_acquisitions(
             )
         sizes = {path.stat().st_size for path in detector_files}
         if len(sizes) != 1:
-            raise ValueError(f"{directory.name}: detector binary sizes differ: {sorted(sizes)}")
+            raise ValueError(
+                f"{directory.name}: detector binary sizes differ: {sorted(sizes)}"
+            )
         acquisitions.append(
             EnergyAcquisition(
                 incident_energy_ev=energy,
@@ -86,7 +94,9 @@ def discover_energy_acquisitions(
     if not acquisitions:
         raise ValueError(f"No energy acquisition directories found under {stack_root}.")
 
-    acquisitions.sort(key=lambda item: (item.incident_energy_ev, item.acquisition_index))
+    acquisitions.sort(
+        key=lambda item: (item.incident_energy_ev, item.acquisition_index)
+    )
     energies = [item.incident_energy_ev for item in acquisitions]
     duplicates = sorted({value for value in energies if energies.count(value) > 1})
     if duplicates:
@@ -104,7 +114,8 @@ def select_acquisitions(
     max_energies: int | None = None,
 ) -> tuple[EnergyAcquisition, ...]:
     selected = tuple(
-        item for item in acquisitions
+        item
+        for item in acquisitions
         if (minimum_energy is None or item.incident_energy_ev >= minimum_energy)
         and (maximum_energy is None or item.incident_energy_ev <= maximum_energy)
     )

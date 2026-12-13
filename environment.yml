@@ -1,9 +1,9 @@
 # Overview:
 # - Purpose: Single conda environment with testing, docs, and optional quality tools.
-# - Used by: `make init` and GitHub Actions setup.
-# - Adds: One-file setup for a complete and reproducible starter toolchain.
+# - Used by: optional `make init` Conda setup.
+# - Adds: Runtime dependencies and optional development tools.
 # - Learn more: https://docs.conda.io/projects/conda/en/latest/user-guide/tasks/manage-environments.html
-name: scientific-software-template
+name: hdf5-spatial-pipeline
 channels:
   - conda-forge
   - defaults

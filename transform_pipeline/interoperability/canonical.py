@@ -39,9 +39,7 @@ def _load_detector_totals(
             )
         )
         masks.append(
-            _load_validity_mask(
-                detector_dir / f"{detector_id}_validity_mask.tif"
-            )
+            _load_validity_mask(detector_dir / f"{detector_id}_validity_mask.tif")
         )
     return np.stack(totals, axis=0), np.stack(masks, axis=0)
 
@@ -51,12 +49,19 @@ def _load_optional_detector_cubes(
     detector_ids: tuple[str, ...],
 ) -> np.ndarray | None:
     detector_dir = output_dir / "detectors"
-    paths = [detector_dir / f"{detector_id}_cube_registered.npy" for detector_id in detector_ids]
+    paths = [
+        detector_dir / f"{detector_id}_cube_registered.npy"
+        for detector_id in detector_ids
+    ]
     present = [path.is_file() for path in paths]
     if not any(present):
         return None
     if not all(present):
-        missing = [path.name for path, exists in zip(paths, present) if not exists]
+        missing = [
+            path.name
+            for path, exists in zip(paths, present, strict=False)
+            if not exists
+        ]
         raise ValueError(
             "Registered detector cubes are incomplete. Missing: " + ", ".join(missing)
         )
@@ -105,15 +110,22 @@ def build_canonical_dataset(output_dir: Path) -> xr.Dataset:
     combined_dir = output_dir / "combined"
     combined_total_path = combined_dir / "combined_total_counts_registered.npy"
     combined_mask_path = combined_dir / "combined_validity_mask.tif"
-    if combined_total_path.is_file() or combined_mask_path.is_file():
+    has_combined = manifest.get("combination_mode") != "none"
+    if has_combined and (combined_total_path.is_file() or combined_mask_path.is_file()):
         if not combined_total_path.is_file() or not combined_mask_path.is_file():
-            raise ValueError("Combined total-count image and mask must both be present.")
+            raise ValueError(
+                "Combined total-count image and mask must both be present."
+            )
         combined_total = np.asarray(np.load(combined_total_path), dtype=np.float32)
         combined_mask = _load_validity_mask(combined_mask_path)
         if combined_total.shape != (y.size, x.size):
-            raise ValueError("Combined total-count shape does not match X/Y coordinates.")
+            raise ValueError(
+                "Combined total-count shape does not match X/Y coordinates."
+            )
         if combined_mask.shape != (y.size, x.size):
-            raise ValueError("Combined validity-mask shape does not match X/Y coordinates.")
+            raise ValueError(
+                "Combined validity-mask shape does not match X/Y coordinates."
+            )
         data_vars["combined_total_counts_registered"] = (
             ("y", "x"),
             combined_total,
@@ -131,7 +143,11 @@ def build_canonical_dataset(output_dir: Path) -> xr.Dataset:
             },
         )
 
-    detector_cubes = _load_optional_detector_cubes(output_dir, detector_ids)
+    detector_cubes = (
+        _load_optional_detector_cubes(output_dir, detector_ids)
+        if manifest.get("save_cubes", True)
+        else None
+    )
     channel_count = int(manifest.get("channels", 256))
     if detector_cubes is not None:
         expected_cube_shape = (len(detector_ids), y.size, x.size, channel_count)
@@ -150,15 +166,23 @@ def build_canonical_dataset(output_dir: Path) -> xr.Dataset:
         )
 
     combined_cube_path = combined_dir / "combined_cube_registered.npy"
-    if combined_cube_path.is_file():
+    if (
+        has_combined
+        and manifest.get("save_cubes", True)
+        and combined_cube_path.is_file()
+    ):
         combined_cube = np.load(combined_cube_path, mmap_mode="r")
         if combined_cube.shape != (y.size, x.size, channel_count):
-            raise ValueError("Combined cube shape does not match X/Y/channel coordinates.")
+            raise ValueError(
+                "Combined cube shape does not match X/Y/channel coordinates."
+            )
         data_vars["combined_counts_registered"] = (
             ("y", "x", "channel"),
             combined_cube,
             {
-                "long_name": "fused spectral counts after detector-specific registration",
+                "long_name": (
+                    "fused spectral counts after detector-specific registration"
+                ),
                 "combination_mode": manifest.get("combination_mode", "unknown"),
                 "status": "quantitative",
             },

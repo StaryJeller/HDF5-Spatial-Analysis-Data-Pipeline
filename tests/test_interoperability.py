@@ -30,14 +30,22 @@ def make_output_fixture(root: Path) -> Path:
 
     for index, detector_id in enumerate(manifest["detector_ids"], start=1):
         values = np.full((2, 3), float(index), dtype=np.float32)
-        np.save(root / "detectors" / f"{detector_id}_total_counts_registered.npy", values)
+        np.save(
+            root / "detectors" / f"{detector_id}_total_counts_registered.npy", values
+        )
         tifffile.imwrite(
             root / "detectors" / f"{detector_id}_validity_mask.tif",
             np.full((2, 3), 255, dtype=np.uint8),
         )
 
-    np.save(root / "combined" / "combined_total_counts_registered.npy", np.full((2, 3), 3.0, dtype=np.float32))
-    tifffile.imwrite(root / "combined" / "combined_validity_mask.tif", np.full((2, 3), 255, dtype=np.uint8))
+    np.save(
+        root / "combined" / "combined_total_counts_registered.npy",
+        np.full((2, 3), 3.0, dtype=np.float32),
+    )
+    tifffile.imwrite(
+        root / "combined" / "combined_validity_mask.tif",
+        np.full((2, 3), 255, dtype=np.uint8),
+    )
     return root
 
 
@@ -48,7 +56,10 @@ def test_build_canonical_dataset(tmp_path: Path) -> None:
     assert dataset["detector_total_counts_registered"].dims == ("detector", "y", "x")
     assert dataset["combined_total_counts_registered"].dims == ("y", "x")
     assert dataset.detector.values.tolist() == ["sdd1_0", "sdd2_0"]
-    assert dataset.attrs["coordinate_reference"] == "local CLS scan coordinates; no CRS assigned"
+    assert (
+        dataset.attrs["coordinate_reference"]
+        == "local CLS scan coordinates; no CRS assigned"
+    )
 
 
 def test_zarr_roundtrip(tmp_path: Path) -> None:
@@ -65,3 +76,28 @@ def test_zarr_roundtrip(tmp_path: Path) -> None:
         )
     finally:
         reopened.close()
+
+
+def test_manifest_excludes_stale_cubes_and_combined_outputs(tmp_path: Path) -> None:
+    output_dir = make_output_fixture(tmp_path / "output")
+    manifest_path = output_dir / "detector_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest.update(save_cubes=False, combination_mode="none")
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    for detector_id in manifest["detector_ids"]:
+        np.save(
+            output_dir / "detectors" / f"{detector_id}_cube_registered.npy",
+            np.ones((2, 3, 4), dtype=np.float32),
+        )
+    np.save(
+        output_dir / "combined" / "combined_cube_registered.npy",
+        np.ones((2, 3, 4), dtype=np.float32),
+    )
+
+    dataset = build_canonical_dataset(output_dir)
+    try:
+        assert "detector_counts_registered" not in dataset
+        assert "combined_counts_registered" not in dataset
+        assert "combined_total_counts_registered" not in dataset
+    finally:
+        dataset.close()

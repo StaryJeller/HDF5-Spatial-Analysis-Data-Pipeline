@@ -10,9 +10,7 @@ from transform_pipeline.transforms.detectors import VALID_COMBINATION_MODES
 
 def default_four_quadrant_root() -> Path:
     return (
-        Path(__file__).resolve().parents[1]
-        / "Playtest_model"
-        / "Testmodel_4_quadrant"
+        Path(__file__).resolve().parents[1] / "Playtest_model" / "Testmodel_4_quadrant"
     )
 
 
@@ -41,6 +39,12 @@ def build_parser() -> argparse.ArgumentParser:
         default="mean",
     )
     parser.add_argument("--sdd-pattern", default="sdd*_0.bin")
+    parser.add_argument(
+        "--expected-detectors",
+        type=int,
+        default=4,
+        help="Expected number of detector files in each quadrant (default: 4).",
+    )
     parser.add_argument("--no-save-cubes", action="store_true")
     parser.add_argument("--no-comparison", action="store_true")
     parser.add_argument("--include-spectral-stitch", action="store_true")
@@ -64,6 +68,7 @@ def main() -> None:
         coordinate_tolerance=args.coordinate_tolerance,
         overwrite=args.overwrite,
         verify_roundtrip=not args.no_verify_roundtrip,
+        expected_detector_count=args.expected_detectors,
     )
     print(f"Processed quadrants: {len(result['quadrants'])}")
     print(f"Mosaic: {result['mosaic_store']}")
@@ -71,9 +76,7 @@ def main() -> None:
     print(
         "Pipeline manifest: "
         + str(
-            Path(result["root"])
-            / "stitched_output"
-            / "quadrant_pipeline_manifest.json"
+            Path(result["root"]) / "stitched_output" / "quadrant_pipeline_manifest.json"
         )
     )
 

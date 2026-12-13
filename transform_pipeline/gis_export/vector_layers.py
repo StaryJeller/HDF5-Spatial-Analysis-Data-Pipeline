@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, asdict
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Sequence
 
 import numpy as np
 
 try:
     import geopandas as gpd
     from shapely.geometry import Point, Polygon, box
+
     HAS_GEOPANDAS = True
 except ImportError:
     HAS_GEOPANDAS = False
@@ -99,8 +100,12 @@ class SpatialFeatureVectorData:
             center_x: Sample center X.
             center_y: Sample center Y.
         """
-        x = center_x + self.distance_to_center_mm * np.cos(np.radians(self.azimuth_deg or 0))
-        y = center_y + self.distance_to_center_mm * np.sin(np.radians(self.azimuth_deg or 0))
+        x = center_x + self.distance_to_center_mm * np.cos(
+            np.radians(self.azimuth_deg or 0)
+        )
+        y = center_y + self.distance_to_center_mm * np.sin(
+            np.radians(self.azimuth_deg or 0)
+        )
         return Point(x, y)
 
 
@@ -213,7 +218,9 @@ class GISVectorLayer:
         path.parent.mkdir(parents=True, exist_ok=True)
 
         if path.exists() and not overwrite:
-            raise FileExistsError(f"{path} already exists; use overwrite=True to replace")
+            raise FileExistsError(
+                f"{path} already exists; use overwrite=True to replace"
+            )
 
         # GeoPackage driver in geopandas
         for layer_name, gdf in layers.items():
@@ -229,7 +236,9 @@ class GISVectorLayer:
             print(f"  Layer: {layer_name}")
 
     @staticmethod
-    def read_geopackage(path: Path, layer: str | None = None) -> gpd.GeoDataFrame | dict[str, gpd.GeoDataFrame]:
+    def read_geopackage(
+        path: Path, layer: str | None = None
+    ) -> gpd.GeoDataFrame | dict[str, gpd.GeoDataFrame]:
         """Read GeoPackage layers.
 
         Args:

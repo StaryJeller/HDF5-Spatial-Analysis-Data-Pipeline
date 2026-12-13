@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import json
-from pathlib import Path
 import subprocess
-from typing import Iterable
-
+from dataclasses import asdict, dataclass
+from pathlib import Path
 
 GENERATED_DIRECTORY_NAMES = {
     "__pycache__",

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -126,6 +127,8 @@ def export_overview_geotiff(
         "product_type": "stitched_overview_total_counts",
         "source_variable": "mosaic_total_counts_registered",
         "coordinate_reference": "sample-local; not geodetic",
+        "crs_status": "synthetic projected compatibility CRS; not geodetic",
+        "coordinate_units_status": "millimetres assumed; not read from source",
         "value_units": "counts",
     }
     band_descriptions = None
@@ -207,7 +210,8 @@ def export_overview_spectrum_geotiff(
 
     if data.ndim != 3 or data.shape[2] != channels.size:
         raise ValueError(
-            "Spectral overview must have shape (y, x, channel) matching its channel axis."
+            "Spectral overview must have shape (y, x, channel) "
+            "matching its channel axis."
         )
     if (
         channels.ndim != 1
@@ -238,6 +242,8 @@ def export_overview_spectrum_geotiff(
         "band_axis_units": "channel",
         "channel_energy_calibration": "none",
         "coordinate_reference": "sample-local; not geodetic",
+        "crs_status": "synthetic projected compatibility CRS; not geodetic",
+        "coordinate_units_status": "millimetres assumed; not read from source",
         "value_units": "counts",
     }
     if acquisition_incident_energy_ev is not None:
@@ -305,7 +311,7 @@ def export_fine_stack_geotiff(
         sdd3_indexes = [
             index
             for index, detector_id in enumerate(detector_ids)
-            if detector_id.lower().startswith("sdd3")
+            if re.fullmatch(r"sdd3(?:_\d+)?", detector_id, flags=re.IGNORECASE)
         ]
         if len(sdd3_indexes) != 1:
             raise ValueError(
@@ -322,6 +328,7 @@ def export_fine_stack_geotiff(
             dtype=bool,
         )
         energy = np.asarray(source.incident_energy.values, dtype=np.float64)
+        energy_source = source.incident_energy.attrs.get("source")
         x = np.asarray(source.x.values)
         y = np.asarray(source.y.values)
     finally:
@@ -346,6 +353,23 @@ def export_fine_stack_geotiff(
         units="mm",
         description=f"SDD3 full-channel counts by incident energy for {sample_id}",
     )
+    dataset_tags = {
+        "sample_id": sample_id,
+        "product_type": "fine_stack_sdd3_integrated_counts",
+        "source_variable": "detector_total_counts_registered",
+        "source_detector": detector_ids[detector_index],
+        "band_axis": "incident_energy",
+        "incident_energy_units": "eV",
+        "channel_integration": f"sum over {channel_count} detector channels",
+        "background_subtraction": "none",
+        "i0_normalization": "none",
+        "coordinate_reference": "sample-local; not geodetic",
+        "crs_status": "synthetic projected compatibility CRS; not geodetic",
+        "coordinate_units_status": "millimetres assumed; not read from source",
+        "value_units": "counts",
+    }
+    if energy_source is not None:
+        dataset_tags["incident_energy_source"] = str(energy_source)
     write_geotiff_with_local_crs(
         output_path,
         data,
@@ -354,18 +378,6 @@ def export_fine_stack_geotiff(
         band_descriptions=descriptions,
         band_tags=band_tags,
         nodata=float(NODATA),
-        dataset_tags={
-            "sample_id": sample_id,
-            "product_type": "fine_stack_sdd3_integrated_counts",
-            "source_variable": "detector_total_counts_registered",
-            "source_detector": detector_ids[detector_index],
-            "band_axis": "incident_energy",
-            "incident_energy_units": "eV",
-            "channel_integration": f"sum of detector channels 0-{channel_count - 1}",
-            "background_subtraction": "none",
-            "i0_normalization": "none",
-            "coordinate_reference": "sample-local; not geodetic",
-            "value_units": "counts",
-        },
+        dataset_tags=dataset_tags,
     )
     return output_path

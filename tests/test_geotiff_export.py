@@ -3,8 +3,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 import rasterio
-from rasterio.transform import Affine
 import xarray as xr
+from rasterio.transform import Affine
 
 from transform_pipeline.gis_export.coordinates import AffineTransform
 from transform_pipeline.gis_export.geotiff_products import (
@@ -144,9 +144,13 @@ def test_export_overview_and_canonical_fine_stack(tmp_path: Path) -> None:
             ),
         },
         coords={
-            "incident_energy": [270.0, 271.0],
+            "incident_energy": (
+                "incident_energy",
+                [270.0, 271.0],
+                {"source": "acquisition directory name"},
+            ),
             "detector": ["sdd2_0", "sdd3_0"],
-            "detector_channel": np.arange(4),
+            "detector_channel": [23, 24, 25, 26],
             "x": [10.5, 11.5, 12.5],
             "y": [19.5, 20.5],
         },
@@ -172,6 +176,12 @@ def test_export_overview_and_canonical_fine_stack(tmp_path: Path) -> None:
             [[4, -9999, 6], [1, 2, 3]],
         )
         assert raster.tags()["sample_id"] == "overview"
+        assert raster.tags()["crs_status"] == (
+            "synthetic projected compatibility CRS; not geodetic"
+        )
+        assert raster.tags()["coordinate_units_status"] == (
+            "millimetres assumed; not read from source"
+        )
         assert raster.tags()["incident_energy_eV"] == "600"
         assert raster.tags()["incident_energy_source"] == "operator-provided"
         assert raster.count == 1
@@ -197,7 +207,36 @@ def test_export_overview_and_canonical_fine_stack(tmp_path: Path) -> None:
             "Incident energy 271.00 eV",
         )
         assert raster.tags()["source_detector"] == "sdd3_0"
+        assert raster.tags()["channel_integration"] == "sum over 4 detector channels"
+        assert raster.tags()["incident_energy_source"] == "acquisition directory name"
         assert raster.tags(2)["incident_energy_eV"] == "271"
+
+
+def test_fine_stack_does_not_confuse_sdd30_with_sdd3(tmp_path: Path) -> None:
+    store = tmp_path / "stack.zarr"
+    dataset = xr.Dataset(
+        {
+            "detector_total_counts_registered": (
+                ("incident_energy", "detector", "y", "x"),
+                np.ones((1, 1, 2, 2), dtype=np.float32),
+            ),
+            "detector_validity_mask": (
+                ("incident_energy", "detector", "y", "x"),
+                np.ones((1, 1, 2, 2), dtype=bool),
+            ),
+        },
+        coords={
+            "incident_energy": [270.0],
+            "detector": ["sdd30_0"],
+            "detector_channel": [0],
+            "x": [0, 1],
+            "y": [0, 1],
+        },
+    )
+    dataset.to_zarr(store, consolidated=True, zarr_format=2)
+    dataset.close()
+    with pytest.raises(ValueError, match="exactly one SDD3"):
+        export_fine_stack_geotiff(store, sample_id="sample")
 
 
 def test_export_overview_rejects_invalid_incident_energy(tmp_path: Path) -> None:

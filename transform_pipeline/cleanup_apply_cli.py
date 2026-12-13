@@ -8,11 +8,17 @@ from transform_pipeline.maintenance.clean import execute_cleanup
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Safely clean untracked repository artifacts. Dry-run is the default."
+        description=(
+            "Safely clean untracked repository artifacts. Dry-run is the default."
+        )
     )
     parser.add_argument("root", type=Path, nargs="?", default=Path.cwd())
-    parser.add_argument("--profile", choices=("workspace", "generated"), default="workspace")
-    parser.add_argument("--apply", action="store_true", help="Perform the planned deletions.")
+    parser.add_argument(
+        "--profile", choices=("workspace", "generated"), default="workspace"
+    )
+    parser.add_argument(
+        "--apply", action="store_true", help="Perform the planned deletions."
+    )
     parser.add_argument(
         "--report",
         type=Path,

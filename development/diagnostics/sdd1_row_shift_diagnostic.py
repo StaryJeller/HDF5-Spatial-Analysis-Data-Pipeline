@@ -3,14 +3,11 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-
 # ============================================================
 # Configuration
 # ============================================================
 
-SCAN_DIR = Path(
-    r"FILE_PATH"
-)
+SCAN_DIR = Path(r"FILE_PATH")
 OUTPUT_DIR = SCAN_DIR / "prototype_output"
 
 CUBE_FILE = OUTPUT_DIR / "sdd1_spectral_cube.npy"
@@ -32,6 +29,7 @@ LAST_ROW_TO_TEST = None
 # Helpers
 # ============================================================
 
+
 def pearson_correlation(a: np.ndarray, b: np.ndarray) -> float:
     """Return Pearson correlation, or NaN for a constant input."""
     a = np.asarray(a, dtype=np.float64)
@@ -49,9 +47,7 @@ def pearson_correlation(a: np.ndarray, b: np.ndarray) -> float:
     if b_norm <= MIN_STANDARD_DEVIATION:
         return np.nan
 
-    return float(
-        np.sum(a_centered * b_centered) / (a_norm * b_norm)
-    )
+    return float(np.sum(a_centered * b_centered) / (a_norm * b_norm))
 
 
 def overlapping_vectors(
@@ -101,9 +97,7 @@ def overlapping_vectors(
         )
 
     if moving.size < 3:
-        raise ValueError(
-            "Too few overlapping pixels remain for correlation."
-        )
+        raise ValueError("Too few overlapping pixels remain for correlation.")
 
     return moving, reference
 
@@ -145,7 +139,7 @@ def summarize_group(name: str, records: list[dict]) -> list[str]:
     unique_shifts, counts = np.unique(shifts, return_counts=True)
     distribution = ", ".join(
         f"{int(shift):+d}:{int(count)}"
-        for shift, count in zip(unique_shifts, counts)
+        for shift, count in zip(unique_shifts, counts, strict=False)
     )
 
     lines.extend(
@@ -178,16 +172,12 @@ if not CUBE_FILE.is_file():
 cube = np.load(CUBE_FILE, mmap_mode="r")
 
 if cube.ndim != 3:
-    raise ValueError(
-        f"Expected a three-dimensional cube, found shape {cube.shape}."
-    )
+    raise ValueError(f"Expected a three-dimensional cube, found shape {cube.shape}.")
 
 rows, columns, channels = cube.shape
 
 if channels != 256:
-    raise ValueError(
-        f"Expected 256 spectral channels, found {channels}."
-    )
+    raise ValueError(f"Expected 256 spectral channels, found {channels}.")
 
 if rows < 3:
     raise ValueError("At least three raster rows are required.")
@@ -207,9 +197,7 @@ else:
     last_row = min(rows - 2, LAST_ROW_TO_TEST)
 
 if first_row > last_row:
-    raise ValueError(
-        f"Invalid tested row range: {first_row} through {last_row}."
-    )
+    raise ValueError(f"Invalid tested row range: {first_row} through {last_row}.")
 
 candidate_shifts = np.arange(
     -MAX_SHIFT_PIXELS,
@@ -230,9 +218,7 @@ for row_index in range(first_row, last_row + 1):
 
     # The mean of the rows immediately above and below provides a local
     # reference while avoiding use of the row being measured.
-    reference_row = 0.5 * (
-        summed_image[row_index - 1] + summed_image[row_index + 1]
-    )
+    reference_row = 0.5 * (summed_image[row_index - 1] + summed_image[row_index + 1])
 
     scores = np.array(
         [
@@ -289,8 +275,7 @@ OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 with CSV_FILE.open("w", encoding="utf-8") as out:
     score_headers = ",".join(
-        f"score_shift_{int(shift):+d}"
-        for shift in candidate_shifts
+        f"score_shift_{int(shift):+d}" for shift in candidate_shifts
     )
 
     out.write(
@@ -298,10 +283,9 @@ with CSV_FILE.open("w", encoding="utf-8") as out:
         f"score_improvement,{score_headers}\n"
     )
 
-    for record, scores in zip(records, score_matrix):
+    for record, scores in zip(records, score_matrix, strict=False):
         score_text = ",".join(
-            "nan" if not np.isfinite(score) else f"{score:.10f}"
-            for score in scores
+            "nan" if not np.isfinite(score) else f"{score:.10f}" for score in scores
         )
 
         best_score_text = (

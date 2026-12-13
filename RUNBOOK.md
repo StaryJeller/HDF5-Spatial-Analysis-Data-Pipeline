@@ -1,469 +1,233 @@
-# Reproducible overview runbook
+# Grading and operation runbook
 
-This runbook takes a new operator from environment setup to a stitched,
-four-quadrant overview output. It describes the currently runnable pipeline;
-it does not claim that the output is a calibrated GeoTIFF or a normalized
-XANES product.
+This guide uses Windows PowerShell from the repository root. The test suite
+can run without the experimental data; the processing walkthrough requires
+data supplied separately by the project owner. Generated outputs can be large.
 
-## What this procedure produces
+## 1. Set up and test
 
-For each quadrant, the pipeline reconstructs the serpentine detector rasters,
-registers each detector independently, optionally combines detector counts,
-and writes a canonical Zarr dataset. It then stitches those quadrant stores by
-their recorded X/Y coordinates.
-
-The principal outputs are:
-
-```text
-Testmodel_4_quadrant/
-├── <quadrant>/prototype_output/
-│   ├── canonical_sgm.zarr/
-│   ├── canonical_dataset_summary.json
-│   ├── detector_manifest.json
-│   ├── detectors/
-│   ├── combined/
-│   └── detector_shifts/
-└── stitched_output/
-    ├── mosaic.zarr/
-    ├── mosaic_preview.png
-    ├── mosaic_stitch_manifest.json
-    └── quadrant_pipeline_manifest.json
-```
-
-`mosaic.zarr` is the quantitative, coordinate-indexed overview. The PNG is a
-display preview. Neither is a QGIS GeoTIFF. The TIFFs under `prototype_output`
-are useful raster exports, but currently do not contain validated GeoTIFF
-georeferencing.
-
-## 1. Prepare the input data
-
-Raw scan data are intentionally excluded from Git. Obtain the data separately
-and place it under `Playtest_model\Testmodel_4_quadrant` (or use another root).
-Each immediate child quadrant directory must contain exactly one `.h5` file and
-the four detector files:
-
-```text
-one_quadrant_directory/
-├── scan.h5
-├── sdd1_0.bin
-├── sdd2_0.bin
-├── sdd3_0.bin
-├── sdd4_0.bin
-└── mcc_flyer_0.csv    # optional; not used by the mosaic command
-```
-
-The HDF5 must provide the scan coordinates at `/hexapod_waves/x` and
-`/hexapod_waves/y`. The detector binaries are expected to contain little-endian
-unsigned 32-bit values with 256 channels per spatial observation. See
-`Playtest_model\Testmodel_4_quadrant\README.md` for the directory contract.
-
-The included local playtest data, when available, has these four directories:
-
-```text
-150721_NCo_7_SW
-152250_NCo_7_SE
-153821_NCo_7_NE
-155353_NCo_7_NW
-```
-
-## 2. Create and install the environment
-
-Use Python 3.11 or newer. From the repository root in PowerShell:
+Install Python 3.11 or newer, then:
 
 ```powershell
 py -3.14 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e ".[test]"
-```
-
-The `pyproject.toml` runtime dependencies include the packages needed for
-multi-quadrant Zarr writing (`xarray` and Zarr). Use the same activated
-environment for the tests and processing commands.
-
-Check that the environment imports the package and can see the data:
-
-```powershell
-python -c "import transform_pipeline; print(transform_pipeline.__file__)"
-Test-Path "Playtest_model\Testmodel_4_quadrant"
-```
-
-The import path should point into this checkout, and `Test-Path` should print
-`True`.
-
-## 3. Run the tests
-
-```powershell
+python -m ruff check .
 python -m pytest -q
 ```
 
-Do not continue if this reports failures. The tests validate code behavior;
-they do not replace validation of a new scan's HDF5/binary pairing or scientific
-interpretation.
+Replace `py -3.14` with another installed Python version of at least 3.11 if
+needed. Use the same activated environment for all commands. If PowerShell
+activation is unavailable, invoke `.\.venv\Scripts\python.exe` instead of
+`python`.
 
-## 4. Process and stitch the quadrants
+The tests create temporary synthetic data, including an end-to-end
+multi-quadrant run; they do not require the raw scans or QGIS. Passing tests
+demonstrates software behavior, not scientific validation of an acquisition.
 
-For the included four-quadrant layout:
+## 2. Prepare overview data
+
+Raw scans are intentionally excluded from Git. Obtain them separately and put
+two or more quadrant directories under `Playtest_model\Testmodel_4_quadrant`:
+
+```text
+Testmodel_4_quadrant\
+  190607_NCoT_19_SW\
+    NCoT_19_SW_2026-05-08_190607_0.00eV.h5
+    sdd1_0.bin
+    sdd2_0.bin
+    sdd3_0.bin
+    sdd4_0.bin
+  192137_NCoT_19_SE\
+    NCoT_19_SE_2026-05-08_192137_0.00eV.h5
+    sdd1_0.bin ... sdd4_0.bin
+  193707_NCoT_19_NE\
+    NCoT_19_NE_2026-05-08_193707_0.00eV.h5
+    sdd1_0.bin ... sdd4_0.bin
+  195237_NCoT_19_NW\
+    NCoT_19_NW_2026-05-08_195237_0.00eV.h5
+    sdd1_0.bin ... sdd4_0.bin
+```
+
+These names match the local **NCoT_19 overview** playtest acquisitions. The
+files are not tracked in Git, so a separate checkout must be populated with
+the raw files before running the examples. The software accepts two or more
+compatible quadrants.
+
+Each quadrant must have exactly one `.h5` file, the same four detector
+filenames, and compatible local X/Y grids. The HDF5 datasets
+`/hexapod_waves/x` and `/hexapod_waves/y` must match the chronological
+detector observations. Each binary is little-endian unsigned 32-bit with
+256 values per observation. An MCC flyer CSV is optional for the overview.
+Other detector counts can be selected explicitly with `--expected-detectors`;
+every quadrant must still contain the same detector files.
+
+## 3. Process and inspect the overview
 
 ```powershell
 python -m transform_pipeline.quadrant_cli `
     "Playtest_model\Testmodel_4_quadrant" `
-    --no-save-cubes `
-    --no-comparison
+    --no-save-cubes --no-comparison
 ```
 
-The command discovers the processable immediate child directories, processes
-all four SDD detectors in each, and creates the coordinate mosaic. It will stop
-if a previous `quadrant_pipeline_manifest.json` already exists. To deliberately
-rerun and replace generated outputs, add `--overwrite`:
+The command processes each detector and writes:
+
+```text
+<quadrant>\prototype_output\
+  canonical_sgm.zarr\
+  canonical_dataset_summary.json
+  detector_manifest.json
+  detectors\  combined\  detector_shifts\
+stitched_output\
+  mosaic.zarr\
+  mosaic_preview.png
+  mosaic_stitch_manifest.json
+  quadrant_pipeline_manifest.json
+```
+
+Check `mosaic_preview.png` visually and inspect the manifests and shift tables.
+The stitch manifest records per-tile snap residuals and fractions; the default
+nearest-cell placement allows up to half a grid cell plus the coordinate
+tolerance. This is placement on a common grid, **not** image registration
+between quadrants.
+
+On the inspected NCoT_19 data, the NE and NW tiles have Y snap residuals of
+approximately 0.455 grid cells. Check whether that displacement is acceptable
+before interpreting the mosaic spatially. Mosaics created by older code may
+also label every source tile `prototype_output`; regenerate them to record
+the quadrant directory names.
 
 ```powershell
-python -m transform_pipeline.quadrant_cli `
-    "Playtest_model\Testmodel_4_quadrant" `
-    --no-save-cubes `
-    --no-comparison `
-    --overwrite
+python -c "import xarray as xr; p=r'Playtest_model\Testmodel_4_quadrant\stitched_output\mosaic.zarr'; ds=xr.open_zarr(p, consolidated=True, chunks=None); print('dimensions:', dict(ds.sizes)); print('variables:', list(ds.data_vars)); ds.close()"
 ```
 
-`--overwrite` replaces derived outputs under each quadrant's `prototype_output`
-and the root `stitched_output`; it does not modify the source HDF5, SDD, or CSV
-files. Keep a backup of any generated products you need before using it.
+The quantitative mosaic is Zarr; the PNG is only a display preview. The
+`--no-save-cubes` example omits spectral cubes. To create a spectral mosaic,
+omit `--no-save-cubes` and add `--include-spectral-stitch`; this uses
+substantially more disk space.
 
-For another input root, substitute its path:
+The command refuses to reuse existing quadrant outputs or a run manifest
+without `--overwrite`. For a rerun, preserve any needed results first, then
+append `--overwrite`. It updates generated products, not raw scan files.
+Optional files from older runs may remain on disk, but the canonical dataset
+uses the current run's manifest. For an unambiguous handoff, use a fresh copy
+of the input directories. If a previous run failed, inspect its partial
+outputs before rerunning.
 
-```powershell
-python -m transform_pipeline.quadrant_cli `
-    "D:\data\sample_id\quadrants" `
-    --no-save-cubes `
-    --no-comparison
-```
+## 4. Optional: one scan
 
-The four scans must already share compatible local X/Y coordinate conventions.
-The stitcher uses those coordinates; it does not infer a sample boundary,
-perform a sample-to-ROI transform, or combine different samples.
-
-## 5. Verify the output
-
-The command prints the mosaic store and preview paths. Confirm that these files
-exist:
-
-```powershell
-Test-Path "Playtest_model\Testmodel_4_quadrant\stitched_output\mosaic.zarr\.zmetadata"
-Test-Path "Playtest_model\Testmodel_4_quadrant\stitched_output\mosaic_preview.png"
-Test-Path "Playtest_model\Testmodel_4_quadrant\stitched_output\mosaic_stitch_manifest.json"
-```
-
-Open the preview:
-
-```powershell
-Invoke-Item "Playtest_model\Testmodel_4_quadrant\stitched_output\mosaic_preview.png"
-```
-
-Open the quantitative Zarr and report its dimensions and variables:
-
-```powershell
-python -c "import xarray as xr; p=r'Playtest_model\Testmodel_4_quadrant\stitched_output\mosaic.zarr'; ds=xr.open_zarr(p, consolidated=True); print('dimensions:', dict(ds.sizes)); print('variables:', list(ds.data_vars)); ds.close()"
-```
-
-For the currently validated local playtest output, the mosaic dimensions are
-`y=546`, `x=562`, and `channel=256`. The exact shape can differ for other
-acquisitions. Review `quadrant_pipeline_manifest.json` and
-`mosaic_stitch_manifest.json` for source paths, coordinate bounds, overlap
-policy, and the output dimensions.
-
-## 6. Optional: process one scan without stitching
-
-To process one scan using all four detectors, with output directed away from
-the source directory:
+Place the files described in
+[Playtest_model/Testmodel_1_quadrant/README.md](Playtest_model/Testmodel_1_quadrant/README.md),
+then run. The local playtest inspected for this guide contains
+`NCo_7_SW_2026-05-09_150721_0.00eV.h5`, a different sample from the
+NCoT_19 four-quadrant overview. A different acquisition can be supplied here
+instead.
 
 ```powershell
 python -m transform_pipeline.cli `
     "Playtest_model\Testmodel_1_quadrant" `
-    --all-detectors `
-    --output-dir "processed_output\one_quadrant_demo"
+    --all-detectors --output-dir "processed_output\one_quadrant"
 ```
 
-This produces per-detector and combined TIFF/NumPy files and a detector
-manifest. It is a single-scan reconstruction, not a four-quadrant mosaic.
+This produces per-detector and combined TIFF/NumPy products, not a mosaic.
+Choose a fresh output directory to avoid mixing outputs from different runs.
 
-## Current scientific and interoperability limits
+## 5. Optional: energy stack and GeoTIFFs
 
-- The overview pipeline preserves raw detector-channel counts; it does not
-  perform validated incident-flux (`I0`) normalization.
-- Ring current has not been established as a valid `I0` proxy. Do not use the
-  provisional normalization output as a final scientific XANES product.
-- A quadrant acquired at one incident energy cannot provide a pixel-wise
-  XANES spectrum.
-- The standalone GeoTIFF procedure below exports the overview intensity map
-  and the fine-stack energy cube with affine transforms and sample-specific
-  local CRS metadata. The files are verified with Rasterio/GDAL; they have not
-  yet been visually inspected in the QGIS desktop canvas. Both files have
-  loaded and returned raster values through the QGIS 3.44 raster-layer API.
-- GeoPackage/vector layers and overview-to-ROI coordinate linkage remain
-  experimental and are not created by this runbook.
-- Fine-stack ROI-to-overview coordinates and sample geometry must be supplied
-  and validated before making linked spatial layers or cross-sample claims.
+The fine-stack input root needs exactly one `*_stack_data.h5` file and an
+energy-named directory for each acquisition. Each energy directory needs one
+`mcc_flyer_*.csv` and four equally sized SDD binaries. See
+`python -m transform_pipeline.xanes_cli --help` for energy selection options.
 
-## Troubleshooting
+The local raw fine-stack playtest is **NCoT_19_SE_pt1**, under
+`Playtest_model\Testmodel_finestack\213657_NCoT_19_SE_pt1_carbon_k_stack`.
+It contains 168 energy directories named from 270 to 320 eV and one
+`2026-05-08_213706_stack_data.h5` file. It is an SE ROI of the NCoT_19
+sample named by the overview; this does not establish a validated spatial
+transformation between the products. The stack and raw data are not tracked
+in Git.
 
-**`FileNotFoundError` for a playtest folder:** the raw data are not included in
-Git. Populate the directory using the input contract above or provide the
-correct root path.
-
-**`FileExistsError` for `quadrant_pipeline_manifest.json`:** the output root
-already contains results. Use a fresh copy/output root for a clean run, or use
-`--overwrite` only when replacing those derived products is intended.
-
-**Unexpected quadrant count:** the root must contain at least two immediate
-child directories, each with exactly one `.h5` file and matching SDD files.
-
-**Zarr or xarray import error:** activate the project virtual environment and
-run `python -m pip install -e ".[test]"` again in that same environment.
-
-## Fine-scale energy-stack procedure
-
-The fine-stack workflow is separate from the single-energy quadrant overview.
-It registers every detector at every incident energy and preserves the
-uncalibrated 256-channel pulse-height axis. The current local example is:
-
-```text
-Playtest_model\Testmodel_finestack\
-└── 025057_NCoT_2_SE_pt1_carbon_k_stack\
-    ├── 2026-05-09_025107_stack_data.h5
-    ├── NCoT_2_SE_pt1_carbon_k_270_00eV\
-    │   ├── mcc_flyer_0.csv
-    │   ├── sdd1_0.bin ... sdd4_0.bin
-    │   └── ...
-    └── ... one directory per energy ...
-```
-
-The stack root must contain one `*_stack_data.h5` file and one energy-named
-directory per acquisition. Each energy directory must have one
-`mcc_flyer_*.csv` and exactly four equally sized SDD binaries.
-
-### 1. Process the registered energy stack
-
-For a fresh input directory with no prior output:
+The local `Testmodel_finestack` also has `203646_NCoT_19_SW_pt1_carbon_k_stack`,
+`210533_NCoT_19_SW_pt2_carbon_k_stack`, and
+`220550_NCoT_19_NE_pt1_carbon_k_stack` directories. At inspection these
+contained processed output only, not the raw stack inputs required below.
 
 ```powershell
 python -m transform_pipeline.xanes_cli `
-    "Playtest_model\Testmodel_finestack\025057_NCoT_2_SE_pt1_carbon_k_stack"
-```
-
-This processes all discovered energies and writes:
-
-```text
-processed_output\
-├── canonical_xanes_stack.zarr\
-├── xanes_stack_manifest.json
-└── energy_detector_shifts\
-```
-
-For the already-processed local example, use `--resume`; completed energies
-are skipped rather than recomputed:
-
-```powershell
-python -m transform_pipeline.xanes_cli `
-    "Playtest_model\Testmodel_finestack\025057_NCoT_2_SE_pt1_carbon_k_stack" `
-    --resume
-```
-
-Use `--overwrite` only to deliberately rebuild the output Zarr store from
-scratch. Do not combine `--resume` and `--overwrite`.
-
-### 2. Verify the stack
-
-```powershell
-python -c "import xarray as xr; p=r'Playtest_model\Testmodel_finestack\025057_NCoT_2_SE_pt1_carbon_k_stack\processed_output\canonical_xanes_stack.zarr'; ds=xr.open_zarr(p, consolidated=True); print('dimensions:', dict(ds.sizes)); print('energies:', float(ds.incident_energy.min()), 'to', float(ds.incident_energy.max()), 'eV'); ds.close()"
-```
-
-The local example contains 168 energies from 270 to 320 eV, four detectors,
-24×24 spatial pixels, and 256 detector channels.
-
-### 3. Generate previews and registration diagnostics
-
-```powershell
+    "Playtest_model\Testmodel_finestack\213657_NCoT_19_SE_pt1_carbon_k_stack"
 python -m transform_pipeline.xanes_diagnostics_cli `
-    "Playtest_model\Testmodel_finestack\025057_NCoT_2_SE_pt1_carbon_k_stack\processed_output\canonical_xanes_stack.zarr"
+    "Playtest_model\Testmodel_finestack\213657_NCoT_19_SE_pt1_carbon_k_stack\processed_output\canonical_xanes_stack.zarr"
 ```
 
-The command reads the shift tables beside the store and writes reports to
-`processed_output\diagnostics\`, including:
+The stack's incident-energy values are parsed from folder names, such as
+`NCoT_19_SE_pt1_carbon_k_270_00eV`; they are not read from the HDF5 energy
+array by the processing command. Compare them with acquisition metadata before
+interpreting the spectrum. Detector-channel indices are a separate,
+uncalibrated axis.
 
-- `registered_energy_contact_sheet.png`: five sampled energy maps; each
-  24×24 panel is enlarged 10× with nearest-neighbor scaling;
-- `aggregate_detector_spectra.png` and `.csv`;
-- `xanes_registration_quality.csv` and `.json`.
+The optional acquisition-metadata inventory pairs HDF5 array positions with
+zero-based flyer filename indexes. This is an assumption, not a confirmed
+property of every acquisition; verify it against the source records. For the
+local NCoT_19 SE pt1 stack, the indexed HDF5 energy values match all 168
+folder-derived energies.
 
-Open the image with:
+The stack is written under `processed_output`, alongside a manifest and
+detector shift tables. `--resume` checks the combination mode and fingerprints
+of source paths, sizes, and modification times before skipping completed
+energies; it requires those previously selected energies to remain in the
+selection. Fingerprints are not content hashes. Older stores without them
+must be rebuilt rather than resumed. `--overwrite` rebuilds the output; do not
+combine it with `--resume`. Each stack output needs its own parent directory:
+its shift tables and manifest use fixed names alongside the Zarr store.
 
-```powershell
-Invoke-Item "Playtest_model\Testmodel_finestack\025057_NCoT_2_SE_pt1_carbon_k_stack\processed_output\diagnostics\registered_energy_contact_sheet.png"
-```
-
-By default, rerunning diagnostics rewrites those report files. To preserve the
-existing reports, select a new destination with `--output-directory`.
-
-These are inspection products, not final spectral normalization. Map panels
-are independently percentile-scaled for visibility; do not compare their
-brightness as absolute counts. This procedure does not apply validated I0
-correction, calibrated SDD channels, energy-reference alignment, or final
-pre-edge/post-edge normalization. Keep raw and diagnostic outputs separate
-from any later scientifically accepted product.
-
-## Export the overview and fine stack to GeoTIFF
-
-The export command reads the stitched overview Zarr and the canonical
-fine-stack Zarr. It preserves the samples separately:
-
-- the overview TIFF is one band of stitched registered total counts;
-- an optional spectral overview TIFF has one band per SDD detector channel;
-- the fine-stack TIFF is a 168-band raster, one SDD3 full-channel integrated
-  count image per incident energy, with energy recorded in each band
-  description and tag;
-- invalid pixels are written as nodata (`-9999`);
-- each TIFF receives a sample-specific local CRS and an affine transform from
-  its X/Y pixel-center coordinates. The CRS is a sample-local engineering
-  coordinate system in millimeters, with no Earth/geodetic tie.
-
-The existing `mosaic.zarr` and `mosaic_intensity_georeferenced.tif` contain
-total counts only. To preserve the full per-pixel detector spectrum, create a
-separate spectral mosaic from the four canonical quadrant stores:
-
-```powershell
-python -m transform_pipeline.stitching_cli `
-    "Playtest_model\Testmodel_4_quadrant\150721_NCo_7_SW\prototype_output\canonical_sgm.zarr" `
-    "Playtest_model\Testmodel_4_quadrant\152250_NCo_7_SE\prototype_output\canonical_sgm.zarr" `
-    "Playtest_model\Testmodel_4_quadrant\153821_NCo_7_NE\prototype_output\canonical_sgm.zarr" `
-    "Playtest_model\Testmodel_4_quadrant\155353_NCo_7_NW\prototype_output\canonical_sgm.zarr" `
-    --output "Playtest_model\Testmodel_4_quadrant\stitched_output\mosaic_spectral.zarr" `
-    --include-spectral `
-    --verify-roundtrip
-```
-
-This writes `mosaic_counts_registered` with all 256 detector channels per
-pixel. Its channel axis is not calibrated to eV; the values are raw channel
-counts, combined across detectors by the canonical processing step and
-coordinate-stitched with the selected overlap policy.
-
-For the local playtest products:
+With both an overview and a fine stack available, export them together:
 
 ```powershell
 python -m transform_pipeline.geotiff_export_cli `
     "Playtest_model\Testmodel_4_quadrant\stitched_output\mosaic.zarr" `
-    "Playtest_model\Testmodel_finestack\025057_NCoT_2_SE_pt1_carbon_k_stack\processed_output\canonical_xanes_stack.zarr" `
-    --overview-id "NCo_7" `
-    --fine-stack-id "NCoT_2_SE_pt1" `
-    --overview-spectrum-store "Playtest_model\Testmodel_4_quadrant\stitched_output\mosaic_spectral.zarr" `
-    --overview-incident-energy-ev 600
+    "Playtest_model\Testmodel_finestack\213657_NCoT_19_SE_pt1_carbon_k_stack\processed_output\canonical_xanes_stack.zarr" `
+    --overview-id "NCoT_19" --fine-stack-id "NCoT_19_SE_pt1"
 ```
 
-The playtest overview's 600 eV setpoint was supplied by the operator because it
-is absent from the source HDF5 metadata. The export records that provenance in
-the TIFF tags. Only supply this option when the acquisition setpoint is known.
-For the spectral TIFF it is stored as acquisition context; the actual band
-axis remains detector channel. It does not convert channels to eV or normalize
-the counts.
+These identifiers are written into the output metadata. Substitute the actual
+sample and ROI identifiers if using different acquisitions.
 
-By default, the TIFFs are written beside their source stores:
+The command writes `mosaic_intensity_georeferenced.tif` and
+`sdd3_integrated_counts_by_energy_georeferenced.tif` beside their source
+stores. Use `--overview-spectrum-store` to additionally export a spectral
+overview mosaic. `--overview-incident-energy-ev` records a known,
+operator-supplied setpoint; it does not calibrate detector channels. Existing
+TIFFs are replaced only with `--overwrite`. See the command's `--help` for
+destination options.
 
-```text
-Testmodel_4_quadrant\stitched_output\mosaic_intensity_georeferenced.tif
-Testmodel_4_quadrant\stitched_output\mosaic_spectral_channels_georeferenced.tif
-025057_NCoT_2_SE_pt1_carbon_k_stack\processed_output\
-    sdd3_integrated_counts_by_energy_georeferenced.tif
-```
+The exporter **assumes**, but does not check or convert, input X/Y units to
+millimeters. Confirm the acquisition units before export. Its sample-specific
+CRS is a synthetic projected compatibility CRS, not a geodetic reference or
+a true engineering CRS; do not reproject it as though it described Earth
+coordinates. Do not assume spatial alignment, even for the same sample,
+without a validated transform.
+Fine-stack bands are folder-derived incident energies; overview spectral
+bands are uncalibrated detector channels. Values have been registered and may be
+combined or averaged; they are not untouched raw counts or validated
+I0-normalized products.
 
-Verify the files with Rasterio/GDAL:
+## 6. Optional: inspect spectra in QGIS
 
-```powershell
-@'
-import rasterio
+Copy the `qgis_plugins\xanes_spectral_inspector` folder into the active QGIS
+profile's `python\plugins` directory, restart QGIS, and enable **SGM XANES
+Spectral Inspector** under Plugins. Add a spectral GeoTIFF, open **Raster >
+XANES Spectral Inspector**, select the layer, and use **Click map to sample
+pixel**. The interval controls highlight a plot range; they do not generate a
+channel-range map. The plugin does not change the source raster.
 
-paths = [
-    r"Playtest_model\Testmodel_4_quadrant\stitched_output\mosaic_intensity_georeferenced.tif",
-    r"Playtest_model\Testmodel_4_quadrant\stitched_output\mosaic_spectral_channels_georeferenced.tif",
-    r"Playtest_model\Testmodel_finestack\025057_NCoT_2_SE_pt1_carbon_k_stack\processed_output\sdd3_integrated_counts_by_energy_georeferenced.tif",
-]
-for path in paths:
-    with rasterio.open(path) as raster:
-        print(path, raster.driver, raster.width, raster.height, raster.count)
-        print("  CRS:", raster.crs)
-        print("  transform:", raster.transform)
-'@ | python -
-```
+## Troubleshooting
 
-The GeoTIFF stores are in separate sample-local coordinate systems and must
-not be overlaid as though they describe one physical sample. The fine-stack
-export contains raw full-channel integrated SDD3 counts; it does not apply I0
-normalization or background subtraction, and its band count values are not a
-final normalized XANES product. Existing TIFFs are not replaced unless
-`--overwrite` is passed.
-
-## Inspect pixel spectra in QGIS
-
-The spectral TIFFs are data cubes, not ordinary RGB images:
-
-- the stitched overview has 256 detector-channel bands (channels 0-255);
-- the fine stack has 168 incident-energy bands.
-
-QGIS may draw a multiband raster as one grayscale band by default. This is only
-the canvas renderer; it does not remove the other bands or change the data. Use
-the repository plugin to inspect a full pixel spectrum. Install
-`qgis_plugins\xanes_spectral_inspector` into the active QGIS profile.
-
-From the repository root in PowerShell:
-
-```powershell
-$pluginSource = Resolve-Path "qgis_plugins\xanes_spectral_inspector"
-$pluginTarget = Join-Path $env:APPDATA "QGIS\QGIS3\profiles\default\python\plugins\xanes_spectral_inspector"
-New-Item -ItemType Directory -Force -Path $pluginTarget | Out-Null
-Copy-Item -Path (Join-Path $pluginSource "*") -Destination $pluginTarget -Recurse -Force
-```
-
-Restart QGIS, then enable **SGM XANES Spectral Inspector** under
-**Plugins → Manage and Install Plugins → Installed**. In QGIS, add the two stitched overview rasters to the project:
-
-```text
-Playtest_model\Testmodel_4_quadrant\stitched_output\
-    mosaic_intensity_georeferenced.tif
-Playtest_model\Testmodel_4_quadrant\stitched_output\
-    mosaic_spectral_channels_georeferenced.tif
-```
-
-Then follow these steps:
-
-1. Leave `mosaic_intensity_georeferenced.tif` visible for spatial context. It
-   is the stitched total-count image.
-2. The 256-band spectrum layer can be hidden so it does not cover the
-   intensity image. The inspector can read a hidden layer.
-3. Choose **Raster → XANES Spectral Inspector**. In the dock's layer list,
-   select `mosaic_spectral_channels_georeferenced.tif`.
-4. Click **Click map to sample pixel**, then click a valid location on the
-   visible intensity map. The inspector samples the same location in the
-   selected spectrum layer and plots all 256 channel counts.
-5. Set the minimum and maximum channel controls to highlight an interval in
-   the plot. **Full range** restores channels 0-255.
-
-For the fine stack, add
-`sdd3_integrated_counts_by_energy_georeferenced.tif`, select it in the
-inspector, and sample a valid pixel. Its plot contains 168 SDD3 count values
-against incident energy in eV.
-
-The QGIS renderer and the spectrum inspector serve different purposes. To
-display one detector channel as a map, use the spectral layer's **Properties
-→ Symbology** and select that band; a multiband-color renderer can display
-three selected bands as RGB. Neither renderer shows a 256-point spectrum at
-each map location. The inspector does that, and leaves the source raster
-unchanged.
-
-The channel interval controls only highlight the selected range on the
-spectrum plot; they do not create or export a spatial channel-range map. A
-carbon-specific map also requires a validated detector-channel range for the
-carbon feature. The 600 eV acquisition setpoint is not a detector-channel
-calibration.
-
-This view is for exploration, not final spectroscopy: the plotted values are
-raw counts without validated I0 correction or background subtraction. The
-stitched SDD channel axis is not calibrated to eV, so it cannot yet report
-eV-calibrated peak positions.
+- **Missing raw files:** populate the layout in section 2 or provide your own
+  scan root. The repository does not include acquisitions.
+- **Existing output:** choose a fresh input/output location, or back up derived
+  products and explicitly use `--overwrite` where supported.
+- **Missing import:** activate the environment and rerun
+  `python -m pip install -e ".[test]"` with that environment's interpreter.
+- **Unexpected detector or geometry error:** check matching detector filenames,
+  binary sizes, HDF5 pairing, scan geometry, and input units before proceeding.

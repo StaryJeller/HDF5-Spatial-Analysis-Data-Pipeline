@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import json
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Iterable
 
 from transform_pipeline.interoperability import (
     build_canonical_dataset,
@@ -31,19 +30,37 @@ class QuadrantResult:
 def discover_quadrant_directories(
     root: Path,
     sdd_pattern: str = "sdd*_0.bin",
+    expected_detector_count: int = 4,
 ) -> tuple[Path, ...]:
     """Find immediate child directories containing one HDF5 and SDD data."""
     root = Path(root).resolve()
     if not root.is_dir():
         raise FileNotFoundError(root)
+    if expected_detector_count < 1:
+        raise ValueError("expected_detector_count must be positive.")
 
     matches = []
+    reference_detectors = None
     for directory in sorted(path for path in root.iterdir() if path.is_dir()):
         if directory.name in {"stitched_output", "prototype_output"}:
             continue
         hdf5_files = sorted(directory.glob("*.h5"))
         sdd_files = sorted(directory.glob(sdd_pattern))
-        if len(hdf5_files) == 1 and sdd_files:
+        if hdf5_files or sdd_files:
+            if len(hdf5_files) != 1 or len(sdd_files) != expected_detector_count:
+                raise ValueError(
+                    f"{directory}: expected one .h5 and {expected_detector_count} "
+                    f"detector files; found {len(hdf5_files)} and {len(sdd_files)}."
+                )
+            detector_names = tuple(path.name for path in sdd_files)
+            if (
+                reference_detectors is not None
+                and detector_names != reference_detectors
+            ):
+                raise ValueError(
+                    f"{directory}: detector files differ between quadrants."
+                )
+            reference_detectors = detector_names
             matches.append(directory)
 
     if len(matches) < 2:
@@ -102,7 +119,8 @@ def process_quadrant(
         try:
             if dict(reopened.sizes) != dict(dataset.sizes):
                 raise ValueError(
-                    f"Canonical round-trip dimension mismatch for {scan_directory.name}."
+                    "Canonical round-trip dimension mismatch for "
+                    f"{scan_directory.name}."
                 )
             if set(reopened.data_vars) != set(dataset.data_vars):
                 raise ValueError(
@@ -133,17 +151,43 @@ def run_quadrant_pipeline(
     coordinate_tolerance: float = 1e-6,
     overwrite: bool = False,
     verify_roundtrip: bool = True,
+    expected_detector_count: int = 4,
 ) -> dict:
     """Process every quadrant, create canonical stores, then stitch them."""
     root = Path(root).resolve()
-    quadrants = discover_quadrant_directories(root, sdd_pattern=sdd_pattern)
+    if combination_mode not in {"sum", "mean"}:
+        raise ValueError(
+            "Quadrant stitching requires sum or mean detector combination."
+        )
+    if include_spectral_stitch and not save_cubes:
+        raise ValueError("Spectral stitching requires saved detector cubes.")
+    quadrants = discover_quadrant_directories(
+        root, sdd_pattern=sdd_pattern, expected_detector_count=expected_detector_count
+    )
     stitched_directory = root / "stitched_output"
     stitched_directory.mkdir(parents=True, exist_ok=True)
     run_manifest = stitched_directory / "quadrant_pipeline_manifest.json"
 
     if run_manifest.exists() and not overwrite:
         raise FileExistsError(
-            f"Pipeline manifest already exists: {run_manifest}. Use --overwrite to rerun."
+            f"Pipeline manifest already exists: {run_manifest}. "
+            "Use --overwrite to rerun."
+        )
+    mosaic_name = "mosaic_spectral.zarr" if include_spectral_stitch else "mosaic.zarr"
+    mosaic_store = stitched_directory / mosaic_name
+    if mosaic_store.exists() and not overwrite:
+        raise FileExistsError(
+            f"Mosaic already exists: {mosaic_store}. Use --overwrite to rerun."
+        )
+    existing_outputs = [
+        quadrant / "prototype_output"
+        for quadrant in quadrants
+        if (quadrant / "prototype_output").exists()
+    ]
+    if existing_outputs and not overwrite:
+        raise FileExistsError(
+            f"Quadrant output already exists: {existing_outputs[0]}. "
+            "Use --overwrite to replace generated products."
         )
 
     results = []
@@ -160,12 +204,6 @@ def run_quadrant_pipeline(
             )
         )
 
-    mosaic_name = (
-        "mosaic_spectral.zarr"
-        if include_spectral_stitch
-        else "mosaic.zarr"
-    )
-    mosaic_store = stitched_directory / mosaic_name
     mosaic_store, stitch_manifest, preview = stitch_canonical_stores(
         [result.canonical_store for result in results],
         mosaic_store,
@@ -184,6 +222,7 @@ def run_quadrant_pipeline(
         "save_comparison": save_comparison,
         "spectral_stitch": include_spectral_stitch,
         "coordinate_tolerance": coordinate_tolerance,
+        "expected_detector_count": expected_detector_count,
         "quadrants": [
             {
                 **asdict(result),

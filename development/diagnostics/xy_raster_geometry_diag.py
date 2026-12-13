@@ -3,19 +3,13 @@ from pathlib import Path
 import h5py
 import numpy as np
 
-
 # ============================================================
 # Configuration
 # ============================================================
 
-SCAN_DIR = Path(
-    r"FILE_PATH"
-)
+SCAN_DIR = Path(r"FILE_PATH")
 
-H5_FILE = (
-    SCAN_DIR
-    / ".h5 file from directory"
-)
+H5_FILE = SCAN_DIR / ".h5 file from directory"
 
 OUTPUT = SCAN_DIR / "xy_raster_geometry_diagnostic.txt"
 
@@ -41,6 +35,7 @@ PREVIEW_LINES = 20
 # ============================================================
 # Helpers
 # ============================================================
+
 
 def write_section(out, title):
     out.write("\n")
@@ -68,9 +63,7 @@ def find_line_boundaries(y_values, tolerance):
     """
     dy = np.diff(y_values)
 
-    change_indices = np.flatnonzero(
-        np.abs(dy) > tolerance
-    ) + 1
+    change_indices = np.flatnonzero(np.abs(dy) > tolerance) + 1
 
     boundaries = np.concatenate(
         (
@@ -106,16 +99,9 @@ def direction_from_x(x_line):
 # ============================================================
 
 with h5py.File(H5_FILE, "r") as h5:
+    x = np.asarray(h5["/hexapod_waves/x"][:], dtype=np.float64)
 
-    x = np.asarray(
-        h5["/hexapod_waves/x"][:],
-        dtype=np.float64
-    )
-
-    y = np.asarray(
-        h5["/hexapod_waves/y"][:],
-        dtype=np.float64
-    )
+    y = np.asarray(h5["/hexapod_waves/y"][:], dtype=np.float64)
 
 
 if x.shape != y.shape:
@@ -128,8 +114,7 @@ if x.shape != y.shape:
 
 if x.ndim != 1:
     raise ValueError(
-        "Expected one-dimensional coordinate arrays.\n"
-        f"Observed shape: {x.shape}"
+        f"Expected one-dimensional coordinate arrays.\nObserved shape: {x.shape}"
     )
 
 
@@ -148,10 +133,7 @@ y_info = describe_array(y)
 # Working line segmentation
 # ============================================================
 
-boundaries = find_line_boundaries(
-    y,
-    WORKING_Y_TOLERANCE
-)
+boundaries = find_line_boundaries(y, WORKING_Y_TOLERANCE)
 
 line_starts = boundaries[:-1]
 line_stops = boundaries[1:]
@@ -167,10 +149,7 @@ number_of_candidate_lines = len(line_lengths)
 
 line_summaries = []
 
-for line_number, (start, stop) in enumerate(
-    zip(line_starts, line_stops)
-):
-
+for line_number, (start, stop) in enumerate(zip(line_starts, line_stops, strict=False)):
     x_line = x[start:stop]
     y_line = y[start:stop]
 
@@ -199,23 +178,18 @@ for line_number, (start, stop) in enumerate(
         "start": start,
         "stop": stop,
         "length": len(x_line),
-
         "x_start": x_line[0],
         "x_end": x_line[-1],
         "x_min": np.min(x_line),
         "x_max": np.max(x_line),
-
         "y_start": y_line[0],
         "y_end": y_line[-1],
         "y_min": np.min(y_line),
         "y_max": np.max(y_line),
-
         "direction": direction_from_x(x_line),
-
         "median_dx": median_dx,
         "min_dx": min_dx,
         "max_dx": max_dx,
-
         "positive_dx": positive_dx,
         "negative_dx": negative_dx,
         "zero_dx": zero_dx,
@@ -228,10 +202,7 @@ for line_number, (start, stop) in enumerate(
 # Detect unusual line lengths
 # ============================================================
 
-unique_line_lengths, line_length_counts = np.unique(
-    line_lengths,
-    return_counts=True
-)
+unique_line_lengths, line_length_counts = np.unique(line_lengths, return_counts=True)
 
 median_line_length = np.median(line_lengths)
 
@@ -241,134 +212,72 @@ median_line_length = np.median(line_lengths)
 # ============================================================
 
 with OUTPUT.open("w", encoding="utf-8") as out:
-
-    write_section(
-        out,
-        "X/Y RASTER-GEOMETRY DIAGNOSTIC"
-    )
+    write_section(out, "X/Y RASTER-GEOMETRY DIAGNOSTIC")
 
     out.write(f"HDF5 file: {H5_FILE}\n")
-    out.write(
-        f"Number of coordinate samples: {len(x)}\n"
-    )
-
+    out.write(f"Number of coordinate samples: {len(x)}\n")
 
     # --------------------------------------------------------
     # Coordinate ranges
     # --------------------------------------------------------
 
-    write_section(
-        out,
-        "COORDINATE SUMMARY"
-    )
+    write_section(out, "COORDINATE SUMMARY")
 
-    out.write(
-        f"X shape: {x_info['shape']}\n"
-    )
+    out.write(f"X shape: {x_info['shape']}\n")
 
-    out.write(
-        f"X dtype: {x_info['dtype']}\n"
-    )
+    out.write(f"X dtype: {x_info['dtype']}\n")
 
-    out.write(
-        f"X minimum: {x_info['min']:.12g}\n"
-    )
+    out.write(f"X minimum: {x_info['min']:.12g}\n")
 
-    out.write(
-        f"X maximum: {x_info['max']:.12g}\n"
-    )
+    out.write(f"X maximum: {x_info['max']:.12g}\n")
 
-    out.write(
-        f"X mean: {x_info['mean']:.12g}\n\n"
-    )
+    out.write(f"X mean: {x_info['mean']:.12g}\n\n")
 
-    out.write(
-        f"Y shape: {y_info['shape']}\n"
-    )
+    out.write(f"Y shape: {y_info['shape']}\n")
 
-    out.write(
-        f"Y dtype: {y_info['dtype']}\n"
-    )
+    out.write(f"Y dtype: {y_info['dtype']}\n")
 
-    out.write(
-        f"Y minimum: {y_info['min']:.12g}\n"
-    )
+    out.write(f"Y minimum: {y_info['min']:.12g}\n")
 
-    out.write(
-        f"Y maximum: {y_info['max']:.12g}\n"
-    )
+    out.write(f"Y maximum: {y_info['max']:.12g}\n")
 
-    out.write(
-        f"Y mean: {y_info['mean']:.12g}\n"
-    )
-
+    out.write(f"Y mean: {y_info['mean']:.12g}\n")
 
     # --------------------------------------------------------
     # Global coordinate differences
     # --------------------------------------------------------
 
-    write_section(
-        out,
-        "CONSECUTIVE COORDINATE DIFFERENCES"
-    )
+    write_section(out, "CONSECUTIVE COORDINATE DIFFERENCES")
 
-    out.write(
-        f"dx minimum: {np.min(dx):.12g}\n"
-    )
+    out.write(f"dx minimum: {np.min(dx):.12g}\n")
 
-    out.write(
-        f"dx maximum: {np.max(dx):.12g}\n"
-    )
+    out.write(f"dx maximum: {np.max(dx):.12g}\n")
 
-    out.write(
-        f"dx median: {np.median(dx):.12g}\n"
-    )
+    out.write(f"dx median: {np.median(dx):.12g}\n")
 
-    out.write(
-        f"dx == 0 count: {np.count_nonzero(dx == 0)}\n"
-    )
+    out.write(f"dx == 0 count: {np.count_nonzero(dx == 0)}\n")
 
-    out.write(
-        f"dx > 0 count: {np.count_nonzero(dx > 0)}\n"
-    )
+    out.write(f"dx > 0 count: {np.count_nonzero(dx > 0)}\n")
 
-    out.write(
-        f"dx < 0 count: {np.count_nonzero(dx < 0)}\n\n"
-    )
+    out.write(f"dx < 0 count: {np.count_nonzero(dx < 0)}\n\n")
 
-    out.write(
-        f"dy minimum: {np.min(dy):.12g}\n"
-    )
+    out.write(f"dy minimum: {np.min(dy):.12g}\n")
 
-    out.write(
-        f"dy maximum: {np.max(dy):.12g}\n"
-    )
+    out.write(f"dy maximum: {np.max(dy):.12g}\n")
 
-    out.write(
-        f"dy median: {np.median(dy):.12g}\n"
-    )
+    out.write(f"dy median: {np.median(dy):.12g}\n")
 
-    out.write(
-        f"dy == 0 count: {np.count_nonzero(dy == 0)}\n"
-    )
+    out.write(f"dy == 0 count: {np.count_nonzero(dy == 0)}\n")
 
-    out.write(
-        f"dy > 0 count: {np.count_nonzero(dy > 0)}\n"
-    )
+    out.write(f"dy > 0 count: {np.count_nonzero(dy > 0)}\n")
 
-    out.write(
-        f"dy < 0 count: {np.count_nonzero(dy < 0)}\n"
-    )
-
+    out.write(f"dy < 0 count: {np.count_nonzero(dy < 0)}\n")
 
     # --------------------------------------------------------
     # Sensitivity to Y tolerance
     # --------------------------------------------------------
 
-    write_section(
-        out,
-        "CANDIDATE LINE COUNT BY Y TOLERANCE"
-    )
+    write_section(out, "CANDIDATE LINE COUNT BY Y TOLERANCE")
 
     out.write(
         "A candidate line boundary is defined here as a change "
@@ -376,93 +285,46 @@ with OUTPUT.open("w", encoding="utf-8") as out:
     )
 
     for tolerance in Y_TOLERANCES:
+        test_boundaries = find_line_boundaries(y, tolerance)
 
-        test_boundaries = find_line_boundaries(
-            y,
-            tolerance
-        )
-
-        test_lengths = np.diff(
-            test_boundaries
-        )
+        test_lengths = np.diff(test_boundaries)
 
         out.write(
-            f"Tolerance {tolerance:.1e}: "
-            f"{len(test_lengths)} candidate segments\n"
+            f"Tolerance {tolerance:.1e}: {len(test_lengths)} candidate segments\n"
         )
 
-        out.write(
-            f"    minimum segment length: "
-            f"{np.min(test_lengths)}\n"
-        )
+        out.write(f"    minimum segment length: {np.min(test_lengths)}\n")
 
-        out.write(
-            f"    maximum segment length: "
-            f"{np.max(test_lengths)}\n"
-        )
+        out.write(f"    maximum segment length: {np.max(test_lengths)}\n")
 
-        out.write(
-            f"    median segment length: "
-            f"{np.median(test_lengths):.3f}\n"
-        )
-
+        out.write(f"    median segment length: {np.median(test_lengths):.3f}\n")
 
     # --------------------------------------------------------
     # Working segmentation
     # --------------------------------------------------------
 
-    write_section(
-        out,
-        "WORKING LINE SEGMENTATION"
-    )
+    write_section(out, "WORKING LINE SEGMENTATION")
 
-    out.write(
-        f"Working Y tolerance: "
-        f"{WORKING_Y_TOLERANCE:.1e}\n"
-    )
+    out.write(f"Working Y tolerance: {WORKING_Y_TOLERANCE:.1e}\n")
 
-    out.write(
-        f"Candidate scan lines: "
-        f"{number_of_candidate_lines}\n"
-    )
+    out.write(f"Candidate scan lines: {number_of_candidate_lines}\n")
 
-    out.write(
-        f"Minimum line length: "
-        f"{np.min(line_lengths)}\n"
-    )
+    out.write(f"Minimum line length: {np.min(line_lengths)}\n")
 
-    out.write(
-        f"Maximum line length: "
-        f"{np.max(line_lengths)}\n"
-    )
+    out.write(f"Maximum line length: {np.max(line_lengths)}\n")
 
-    out.write(
-        f"Median line length: "
-        f"{median_line_length:.3f}\n\n"
-    )
+    out.write(f"Median line length: {median_line_length:.3f}\n\n")
 
-    out.write(
-        "Unique line lengths and frequencies:\n"
-    )
+    out.write("Unique line lengths and frequencies:\n")
 
-    for length, count in zip(
-        unique_line_lengths,
-        line_length_counts
-    ):
-
-        out.write(
-            f"    {length}: {count}\n"
-        )
-
+    for length, count in zip(unique_line_lengths, line_length_counts, strict=False):
+        out.write(f"    {length}: {count}\n")
 
     # --------------------------------------------------------
     # First candidate lines
     # --------------------------------------------------------
 
-    write_section(
-        out,
-        f"FIRST {PREVIEW_LINES} CANDIDATE LINES"
-    )
+    write_section(out, f"FIRST {PREVIEW_LINES} CANDIDATE LINES")
 
     out.write(
         "line,start,stop,length,"
@@ -473,7 +335,6 @@ with OUTPUT.open("w", encoding="utf-8") as out:
     )
 
     for summary in line_summaries[:PREVIEW_LINES]:
-
         out.write(
             f"{summary['line']},"
             f"{summary['start']},"
@@ -496,25 +357,17 @@ with OUTPUT.open("w", encoding="utf-8") as out:
             f"{summary['zero_dx']}\n"
         )
 
-
     # --------------------------------------------------------
     # Last candidate lines
     # --------------------------------------------------------
 
-    write_section(
-        out,
-        f"LAST {PREVIEW_LINES} CANDIDATE LINES"
-    )
+    write_section(out, f"LAST {PREVIEW_LINES} CANDIDATE LINES")
 
     out.write(
-        "line,start,stop,length,"
-        "x_start,x_end,"
-        "y_start,y_end,"
-        "direction,median_dx\n"
+        "line,start,stop,length,x_start,x_end,y_start,y_end,direction,median_dx\n"
     )
 
     for summary in line_summaries[-PREVIEW_LINES:]:
-
         out.write(
             f"{summary['line']},"
             f"{summary['start']},"
@@ -528,24 +381,15 @@ with OUTPUT.open("w", encoding="utf-8") as out:
             f"{summary['median_dx']:.10g}\n"
         )
 
-
     # --------------------------------------------------------
     # Largest X jumps
     # --------------------------------------------------------
 
-    write_section(
-        out,
-        "20 LARGEST ABSOLUTE X JUMPS"
-    )
+    write_section(out, "20 LARGEST ABSOLUTE X JUMPS")
 
-    largest_dx_indices = np.argsort(
-        np.abs(dx)
-    )[-20:][::-1]
+    largest_dx_indices = np.argsort(np.abs(dx))[-20:][::-1]
 
-    out.write(
-        "index,x_before,x_after,dx,"
-        "y_before,y_after,dy\n"
-    )
+    out.write("index,x_before,x_after,dx,y_before,y_after,dy\n")
 
     for i in largest_dx_indices:
         out.write(
@@ -558,24 +402,15 @@ with OUTPUT.open("w", encoding="utf-8") as out:
             f"{dy[i]:.10g}\n"
         )
 
-
     # --------------------------------------------------------
     # Largest Y jumps
     # --------------------------------------------------------
 
-    write_section(
-        out,
-        "20 LARGEST ABSOLUTE Y JUMPS"
-    )
+    write_section(out, "20 LARGEST ABSOLUTE Y JUMPS")
 
-    largest_dy_indices = np.argsort(
-        np.abs(dy)
-    )[-20:][::-1]
+    largest_dy_indices = np.argsort(np.abs(dy))[-20:][::-1]
 
-    out.write(
-        "index,x_before,x_after,dx,"
-        "y_before,y_after,dy\n"
-    )
+    out.write("index,x_before,x_after,dx,y_before,y_after,dy\n")
 
     for i in largest_dy_indices:
         out.write(
@@ -588,46 +423,25 @@ with OUTPUT.open("w", encoding="utf-8") as out:
             f"{dy[i]:.10g}\n"
         )
 
-
     # --------------------------------------------------------
     # First and last observations
     # --------------------------------------------------------
 
-    write_section(
-        out,
-        "FIRST 30 COORDINATES"
-    )
+    write_section(out, "FIRST 30 COORDINATES")
 
     out.write("index,x,y\n")
 
     for i in range(min(30, len(x))):
+        out.write(f"{i},{x[i]:.10g},{y[i]:.10g}\n")
 
-        out.write(
-            f"{i},"
-            f"{x[i]:.10g},"
-            f"{y[i]:.10g}\n"
-        )
-
-
-    write_section(
-        out,
-        "LAST 30 COORDINATES"
-    )
+    write_section(out, "LAST 30 COORDINATES")
 
     out.write("index,x,y\n")
 
-    start_index = max(
-        0,
-        len(x) - 30
-    )
+    start_index = max(0, len(x) - 30)
 
     for i in range(start_index, len(x)):
-
-        out.write(
-            f"{i},"
-            f"{x[i]:.10g},"
-            f"{y[i]:.10g}\n"
-        )
+        out.write(f"{i},{x[i]:.10g},{y[i]:.10g}\n")
 
 
 # ============================================================
@@ -644,17 +458,9 @@ print(
     f"{number_of_candidate_lines}"
 )
 
-print(
-    f"Line-length range: "
-    f"{np.min(line_lengths)} "
-    f"to "
-    f"{np.max(line_lengths)}"
-)
+print(f"Line-length range: {np.min(line_lengths)} to {np.max(line_lengths)}")
 
-print(
-    f"Median line length: "
-    f"{median_line_length:.3f}"
-)
+print(f"Median line length: {median_line_length:.3f}")
 
 print()
 print("Diagnostic written to:")

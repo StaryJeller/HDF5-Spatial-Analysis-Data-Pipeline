@@ -1,5 +1,9 @@
 # Session Checkpoint: Step 5 GIS Export Infrastructure Complete
 
+> Historical checkpoint: this describes an earlier session, not the current
+> implementation or validation status. Refer to README.md and RUNBOOK.md for
+> current data labels, output formats, and limitations.
+
 **Date:** Current session  
 **Previous session outcome:** Normalization diagnostics, metadata I0 validation framework, provisional normalized Zarr  
 **This session outcome:** Repository cleanup + complete step 5 GIS export implementation  

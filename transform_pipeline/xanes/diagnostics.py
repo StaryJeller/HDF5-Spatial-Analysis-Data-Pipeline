@@ -36,10 +36,12 @@ def _read_shift_table(path: Path) -> list[dict[str, float]]:
                 )
             resolved[canonical] = selected
         for record in reader:
-            rows.append({
-                canonical: float(record[source])
-                for canonical, source in resolved.items()
-            })
+            rows.append(
+                {
+                    canonical: float(record[source])
+                    for canonical, source in resolved.items()
+                }
+            )
     if not rows:
         raise ValueError(f"Shift table is empty: {path}")
     return rows
@@ -63,10 +65,21 @@ def collect_registration_quality(
             table_path = energy_dir / f"{detector_id}_subpixel_shifts.csv"
             rows = _read_shift_table(table_path)
             raw = np.asarray([row["raw_shift"] for row in rows], dtype=np.float64)
-            smooth = np.asarray([row["smoothed_shift"] for row in rows], dtype=np.float64)
-            peak = np.asarray([row["peak_correlation"] for row in rows], dtype=np.float64)
-            gain = np.asarray([row["correlation_gain"] for row in rows], dtype=np.float64)
-            finite = np.isfinite(raw) & np.isfinite(smooth) & np.isfinite(peak) & np.isfinite(gain)
+            smooth = np.asarray(
+                [row["smoothed_shift"] for row in rows], dtype=np.float64
+            )
+            peak = np.asarray(
+                [row["peak_correlation"] for row in rows], dtype=np.float64
+            )
+            gain = np.asarray(
+                [row["correlation_gain"] for row in rows], dtype=np.float64
+            )
+            finite = (
+                np.isfinite(raw)
+                & np.isfinite(smooth)
+                & np.isfinite(peak)
+                & np.isfinite(gain)
+            )
             validity = np.asarray(
                 dataset.detector_validity_mask.isel(
                     incident_energy=energy_index,
@@ -74,7 +87,9 @@ def collect_registration_quality(
                 ).values,
                 dtype=bool,
             )
-            boundary_hits = int(np.count_nonzero(np.abs(smooth[finite]) >= BOUNDARY_THRESHOLD))
+            boundary_hits = int(
+                np.count_nonzero(np.abs(smooth[finite]) >= BOUNDARY_THRESHOLD)
+            )
             weak_gains = int(np.count_nonzero(gain[finite] <= WEAK_GAIN_THRESHOLD))
             warnings = []
             if boundary_hits:
@@ -83,23 +98,25 @@ def collect_registration_quality(
                 warnings.append("nonpositive_gain")
             if int(np.count_nonzero(~finite)):
                 warnings.append("nonfinite_metric")
-            records.append({
-                "incident_energy_ev": energy,
-                "detector": detector_id,
-                "odd_row_count": len(rows),
-                "median_raw_shift": float(np.nanmedian(raw)),
-                "median_smoothed_shift": float(np.nanmedian(smooth)),
-                "maximum_absolute_smoothed_shift": float(np.nanmax(np.abs(smooth))),
-                "median_peak_correlation": float(np.nanmedian(peak)),
-                "median_correlation_gain": float(np.nanmedian(gain)),
-                "minimum_correlation_gain": float(np.nanmin(gain)),
-                "boundary_hit_count": boundary_hits,
-                "nonpositive_gain_count": weak_gains,
-                "nonfinite_count": int(np.count_nonzero(~finite)),
-                "valid_pixel_fraction": float(np.mean(validity)),
-                "warning_flags": ";".join(warnings),
-                "shift_csv": str(table_path),
-            })
+            records.append(
+                {
+                    "incident_energy_ev": energy,
+                    "detector": detector_id,
+                    "odd_row_count": len(rows),
+                    "median_raw_shift": float(np.nanmedian(raw)),
+                    "median_smoothed_shift": float(np.nanmedian(smooth)),
+                    "maximum_absolute_smoothed_shift": float(np.nanmax(np.abs(smooth))),
+                    "median_peak_correlation": float(np.nanmedian(peak)),
+                    "median_correlation_gain": float(np.nanmedian(gain)),
+                    "minimum_correlation_gain": float(np.nanmin(gain)),
+                    "boundary_hit_count": boundary_hits,
+                    "nonpositive_gain_count": weak_gains,
+                    "nonfinite_count": int(np.count_nonzero(~finite)),
+                    "valid_pixel_fraction": float(np.mean(validity)),
+                    "warning_flags": ";".join(warnings),
+                    "shift_csv": str(table_path),
+                }
+            )
     return records
 
 
@@ -138,12 +155,19 @@ def write_energy_contact_sheet(
         raise ValueError("scale_factor must be a positive integer.")
 
     energies = np.asarray(dataset.incident_energy.values, dtype=np.float64)
-    indexes = np.unique(np.linspace(0, energies.size - 1, min(5, energies.size), dtype=int))
+    indexes = np.unique(
+        np.linspace(0, energies.size - 1, min(5, energies.size), dtype=int)
+    )
     images = []
     labels = []
     for index in indexes:
-        image = np.asarray(dataset.combined_total_counts_registered.isel(incident_energy=index).values)
-        mask = np.asarray(dataset.combined_validity_mask.isel(incident_energy=index).values, dtype=bool)
+        image = np.asarray(
+            dataset.combined_total_counts_registered.isel(incident_energy=index).values
+        )
+        mask = np.asarray(
+            dataset.combined_validity_mask.isel(incident_energy=index).values,
+            dtype=bool,
+        )
         images.append(_scale_uint8(image, mask))
         labels.append(f"{energies[index]:.2f} eV")
 
@@ -161,7 +185,7 @@ def write_energy_contact_sheet(
         color=255,
     )
     draw = ImageDraw.Draw(canvas)
-    for panel_index, (image, label) in enumerate(zip(images, labels)):
+    for panel_index, (image, label) in enumerate(zip(images, labels, strict=False)):
         x_offset = panel_index * (panel_width + gap)
         enlarged = Image.fromarray(image, mode="L").resize(
             (panel_width, panel_height),
@@ -191,18 +215,38 @@ def write_spectral_plot(
     x_min, x_max = float(channels.min()), float(channels.max())
     plot_width = width - margin_left - margin_right
     plot_height = height - margin_top - margin_bottom
-    draw.line((margin_left, margin_top, margin_left, height - margin_bottom), fill="black", width=2)
-    draw.line((margin_left, height - margin_bottom, width - margin_right, height - margin_bottom), fill="black", width=2)
+    draw.line(
+        (margin_left, margin_top, margin_left, height - margin_bottom),
+        fill="black",
+        width=2,
+    )
+    draw.line(
+        (
+            margin_left,
+            height - margin_bottom,
+            width - margin_right,
+            height - margin_bottom,
+        ),
+        fill="black",
+        width=2,
+    )
 
     for detector_index, detector_id in enumerate(detector_ids):
         y = spectra[detector_index]
         points = []
-        for channel, value in zip(channels, y):
-            px = margin_left + (float(channel) - x_min) / max(x_max - x_min, 1.0) * plot_width
+        for channel, value in zip(channels, y, strict=False):
+            px = (
+                margin_left
+                + (float(channel) - x_min) / max(x_max - x_min, 1.0) * plot_width
+            )
             py = height - margin_bottom - max(float(value), 0.0) / maximum * plot_height
             points.append((px, py))
         draw.line(points, fill=colors[detector_index % len(colors)], width=2)
-        draw.text((margin_left + 10, margin_top + detector_index * 18), detector_id, fill=colors[detector_index % len(colors)])
+        draw.text(
+            (margin_left + 10, margin_top + detector_index * 18),
+            detector_id,
+            fill=colors[detector_index % len(colors)],
+        )
     draw.text((width // 2 - 80, height - 30), "Detector channel", fill="black")
     draw.text((margin_left, 12), "Aggregate registered detector spectra", fill="black")
     path = Path(path)
@@ -230,9 +274,13 @@ def run_xanes_diagnostics(
         channels, spectra = aggregate_detector_spectra(dataset)
         detector_ids = [str(value) for value in dataset.detector.values]
         energies = [float(value) for value in dataset.incident_energy.values]
-        contact_sheet = write_energy_contact_sheet(dataset, output_directory / "registered_energy_contact_sheet.png")
+        contact_sheet = write_energy_contact_sheet(
+            dataset, output_directory / "registered_energy_contact_sheet.png"
+        )
         spectral_plot = write_spectral_plot(
-            channels, spectra, detector_ids,
+            channels,
+            spectra,
+            detector_ids,
             output_directory / "aggregate_detector_spectra.png",
         )
     finally:
@@ -249,7 +297,15 @@ def run_xanes_diagnostics(
         writer = csv.writer(stream)
         writer.writerow(["detector_channel", *detector_ids])
         for channel_index, channel in enumerate(channels):
-            writer.writerow([int(channel), *[float(spectra[d, channel_index]) for d in range(len(detector_ids))]])
+            writer.writerow(
+                [
+                    int(channel),
+                    *[
+                        float(spectra[d, channel_index])
+                        for d in range(len(detector_ids))
+                    ],
+                ]
+            )
 
     summary = {
         "store": str(store_path),
@@ -257,11 +313,17 @@ def run_xanes_diagnostics(
         "incident_energies_ev": energies,
         "detectors": detector_ids,
         "quality_record_count": len(quality),
-        "warning_record_count": sum(bool(record["warning_flags"]) for record in quality),
+        "warning_record_count": sum(
+            bool(record["warning_flags"]) for record in quality
+        ),
         "boundary_hit_total": sum(record["boundary_hit_count"] for record in quality),
-        "nonpositive_gain_total": sum(record["nonpositive_gain_count"] for record in quality),
+        "nonpositive_gain_total": sum(
+            record["nonpositive_gain_count"] for record in quality
+        ),
         "nonfinite_total": sum(record["nonfinite_count"] for record in quality),
-        "minimum_valid_pixel_fraction": min(record["valid_pixel_fraction"] for record in quality),
+        "minimum_valid_pixel_fraction": min(
+            record["valid_pixel_fraction"] for record in quality
+        ),
         "thresholds": {
             "boundary_absolute_shift_pixels": BOUNDARY_THRESHOLD,
             "nonpositive_gain": WEAK_GAIN_THRESHOLD,

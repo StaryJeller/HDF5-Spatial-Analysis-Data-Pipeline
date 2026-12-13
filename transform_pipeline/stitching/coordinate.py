@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Sequence
 
 import numpy as np
 import xarray as xr
@@ -71,9 +71,7 @@ def _snap_indices(
     its fraction of one pixel are returned for audit and testing.
     """
     if not 0.0 <= maximum_grid_offset_fraction <= 0.5:
-        raise ValueError(
-            "maximum_grid_offset_fraction must be between 0 and 0.5."
-        )
+        raise ValueError("maximum_grid_offset_fraction must be between 0 and 0.5.")
 
     values = np.asarray(values, dtype=np.float64)
     fractional = (values - origin) / spacing
@@ -82,10 +80,7 @@ def _snap_indices(
     residuals = values - snapped
     maximum_residual = float(np.max(np.abs(residuals)))
     maximum_fraction = maximum_residual / abs(spacing)
-    allowed = (
-        maximum_grid_offset_fraction * abs(spacing)
-        + coordinate_tolerance
-    )
+    allowed = maximum_grid_offset_fraction * abs(spacing) + coordinate_tolerance
 
     if maximum_residual > allowed:
         raise ValueError(
@@ -108,6 +103,7 @@ def build_stitch_plan(
     store_paths: Sequence[Path],
     coordinate_tolerance: float = 1e-6,
     maximum_grid_offset_fraction: float = 0.5,
+    require_spectral: bool = False,
 ) -> StitchPlan:
     """Build a union-grid plan using nearest-cell coordinate placement."""
     if len(store_paths) < 2:
@@ -136,13 +132,25 @@ def build_stitch_plan(
             }
             missing = required.difference(dataset.data_vars)
             if missing:
-                raise ValueError(
-                    f"{path} is missing variables: {sorted(missing)}"
-                )
+                raise ValueError(f"{path} is missing variables: {sorted(missing)}")
 
             x = np.asarray(dataset.x.values, dtype=np.float64)
             y = np.asarray(dataset.y.values, dtype=np.float64)
             channel = np.asarray(dataset.channel.values, dtype=np.int32)
+            for name in required:
+                variable = dataset[name]
+                if variable.dims != ("y", "x") or variable.shape != (y.size, x.size):
+                    raise ValueError(f"{name} must match the Y/X grid in {path}.")
+            if require_spectral:
+                if "combined_counts_registered" not in dataset:
+                    raise ValueError(f"{path} lacks combined_counts_registered.")
+                spectral = dataset["combined_counts_registered"]
+                if spectral.dims != ("y", "x", "channel") or spectral.shape != (
+                    y.size,
+                    x.size,
+                    channel.size,
+                ):
+                    raise ValueError(f"Spectral shape mismatch for {path}.")
             dx = _regular_spacing(
                 x,
                 f"x for tile {index}",
@@ -168,8 +176,7 @@ def build_stitch_plan(
                     atol=1e-12,
                 ):
                     raise ValueError(
-                        f"X spacing mismatch for {path}: "
-                        f"{dx} versus {reference_dx}."
+                        f"X spacing mismatch for {path}: {dx} versus {reference_dx}."
                     )
                 if not np.isclose(
                     dy,
@@ -178,19 +185,17 @@ def build_stitch_plan(
                     atol=1e-12,
                 ):
                     raise ValueError(
-                        f"Y spacing mismatch for {path}: "
-                        f"{dy} versus {reference_dy}."
+                        f"Y spacing mismatch for {path}: {dy} versus {reference_dy}."
                     )
                 if not np.array_equal(channel, reference_channel):
-                    raise ValueError(
-                        f"Channel coordinate mismatch for {path}."
-                    )
+                    raise ValueError(f"Channel coordinate mismatch for {path}.")
 
-            tile_id = (
-                path.parent.name
-                if path.name == "canonical_sgm.zarr"
-                else path.stem
-            )
+            tile_id = path.stem
+            if path.name == "canonical_sgm.zarr":
+                tile_directory = path.parent
+                if tile_directory.name == "prototype_output":
+                    tile_directory = tile_directory.parent
+                tile_id = tile_directory.name
             metadata.append((tile_id, path, x, y))
         finally:
             dataset.close()
@@ -245,16 +250,8 @@ def build_stitch_plan(
             placement.y_stop - 1,
         )
 
-    union_x = (
-        x_origin
-        + np.arange(maximum_x_index + 1, dtype=np.float64)
-        * reference_dx
-    )
-    union_y = (
-        y_origin
-        + np.arange(maximum_y_index + 1, dtype=np.float64)
-        * reference_dy
-    )
+    union_x = x_origin + np.arange(maximum_x_index + 1, dtype=np.float64) * reference_dx
+    union_y = y_origin + np.arange(maximum_y_index + 1, dtype=np.float64) * reference_dy
 
     return StitchPlan(
         x=union_x,

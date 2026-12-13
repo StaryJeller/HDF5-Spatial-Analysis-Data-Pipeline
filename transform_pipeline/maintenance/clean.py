@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import json
-from pathlib import Path
 import shutil
 import subprocess
-
+from dataclasses import asdict, dataclass
+from pathlib import Path
 
 PROTECTED_SUFFIXES = {".h5", ".hdf5", ".bin"}
 PROTECTED_NAMES = {"mcc_flyer_0.csv"}
@@ -91,23 +90,44 @@ def build_cleanup_plan(root: Path, profile: str = "workspace") -> list[CleanupIt
             continue
         if path.is_dir() and path.name in WORKSPACE_DIRECTORY_NAMES:
             add(path, "cache")
-        elif path.parent == root and path.is_dir() and path.name in ROOT_WORKSPACE_DIRECTORIES:
+        elif (
+            path.parent == root
+            and path.is_dir()
+            and path.name in ROOT_WORKSPACE_DIRECTORIES
+        ):
             add(path, "temporary_output")
-        elif path.parent == root and _is_delivery(path) and (path.is_dir() or path.suffix.lower() == ".zip"):
+        elif (
+            path.parent == root
+            and _is_delivery(path)
+            and (path.is_dir() or path.suffix.lower() == ".zip")
+        ):
             add(path, "delivery_artifact")
-        elif path.parent == root and path.is_file() and path.name in ROOT_WORKSPACE_FILES:
+        elif (
+            path.parent == root and path.is_file() and path.name in ROOT_WORKSPACE_FILES
+        ):
             add(path, "audit_report")
-        elif path.is_dir() and path.name.startswith("stitch_") and path.parent.name == "stitched_output":
+        elif (
+            path.is_dir()
+            and path.name.startswith("stitch_")
+            and path.parent.name == "stitched_output"
+        ):
             add(path, "abandoned_workspace")
-        elif profile == "generated" and path.is_dir() and path.name in GENERATED_DIRECTORY_NAMES:
+        elif (
+            profile == "generated"
+            and path.is_dir()
+            and path.name in GENERATED_DIRECTORY_NAMES
+        ):
             add(path, "generated_pipeline_output")
 
     # Keep only top-level selected ancestors to avoid duplicate deletion entries.
-    ordered = sorted(selected.values(), key=lambda item: (item.path.count("/"), item.path))
+    ordered = sorted(
+        selected.values(), key=lambda item: (item.path.count("/"), item.path)
+    )
     final: list[CleanupItem] = []
     for item in ordered:
-        prefix = item.path.rstrip("/") + "/"
-        if any(item.path.startswith(existing.path.rstrip("/") + "/") for existing in final):
+        if any(
+            item.path.startswith(existing.path.rstrip("/") + "/") for existing in final
+        ):
             continue
         final.append(item)
     return final

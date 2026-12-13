@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -21,14 +22,19 @@ def derive_normalized_xanes(
 ) -> dict:
     source_store = Path(source_store).resolve()
     output_store = Path(
-        output_store
-        or source_store.parent / "sdd3_primary_peak_normalized.zarr"
+        output_store or source_store.parent / "sdd3_primary_peak_normalized.zarr"
     ).resolve()
+
+    if (
+        source_store == output_store
+        or source_store in output_store.parents
+        or output_store in source_store.parents
+    ):
+        raise ValueError("Source and output stores must not overlap.")
 
     if output_store.exists():
         if not overwrite:
             raise FileExistsError(f"Output exists: {output_store}. Use --overwrite.")
-        shutil.rmtree(output_store)
 
     source = xr.open_zarr(str(source_store), consolidated=True, chunks=None)
     try:
@@ -117,9 +123,6 @@ def derive_normalized_xanes(
         },
     )
 
-    temporary_store = output_store.parent / f"{output_store.name}.tmp"
-    if temporary_store.exists():
-        shutil.rmtree(temporary_store)
     output_store.parent.mkdir(parents=True, exist_ok=True)
 
     encoding = {
@@ -127,27 +130,32 @@ def derive_normalized_xanes(
             "chunks": (min(16, len(energy)), min(24, len(y)), min(24, len(x)))
         },
         "baseline_edge_jump": {"chunks": (min(24, len(y)), min(24, len(x)))},
-        "normalization_quality_mask": {
-            "chunks": (min(24, len(y)), min(24, len(x)))
-        },
+        "normalization_quality_mask": {"chunks": (min(24, len(y)), min(24, len(x)))},
         "pre_edge_fit_rms": {"chunks": (min(24, len(y)), min(24, len(x)))},
         "post_edge_fit_rms": {"chunks": (min(24, len(y)), min(24, len(x)))},
     }
-    output.to_zarr(
-        str(temporary_store),
-        mode="w",
-        consolidated=True,
-        zarr_format=2,
-        encoding=encoding,
-    )
-    temporary_store.replace(output_store)
-
-    check = xr.open_zarr(str(output_store), consolidated=True, chunks=None)
-    try:
-        if dict(check.sizes) != dict(output.sizes):
-            raise ValueError("Derived normalized Zarr round-trip dimension mismatch.")
-    finally:
-        check.close()
+    with tempfile.TemporaryDirectory(
+        prefix="normalization_", dir=output_store.parent
+    ) as temporary_directory:
+        temporary_store = Path(temporary_directory) / output_store.name
+        output.to_zarr(
+            str(temporary_store),
+            mode="w",
+            consolidated=True,
+            zarr_format=2,
+            encoding=encoding,
+        )
+        check = xr.open_zarr(str(temporary_store), consolidated=True, chunks=None)
+        try:
+            if dict(check.sizes) != dict(output.sizes):
+                raise ValueError(
+                    "Derived normalized Zarr round-trip dimension mismatch."
+                )
+        finally:
+            check.close()
+        if output_store.exists():
+            shutil.rmtree(output_store)
+        temporary_store.replace(output_store)
 
     manifest = {
         "source_store": str(source_store),

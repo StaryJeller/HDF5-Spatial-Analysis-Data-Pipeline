@@ -6,6 +6,14 @@ import math
 import re
 
 from osgeo import gdal
+from qgis.core import (
+    QgsCoordinateTransform,
+    QgsPointXY,
+    QgsProject,
+    QgsRaster,
+    QgsRasterLayer,
+)
+from qgis.gui import QgsMapToolEmitPoint
 from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtWidgets import (
     QAction,
@@ -20,14 +28,6 @@ from qgis.PyQt.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from qgis.core import (
-    QgsCoordinateTransform,
-    QgsProject,
-    QgsRaster,
-    QgsRasterLayer,
-    QgsPointXY,
-)
-from qgis.gui import QgsMapToolEmitPoint
 
 try:
     from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
@@ -35,7 +35,6 @@ except ImportError:
     from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg
 
 from matplotlib.figure import Figure
-
 
 _ENERGY_PATTERN = re.compile(r"([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)")
 _CHANNEL_PATTERN = re.compile(
@@ -79,7 +78,8 @@ def _spectrum_axis(layer: QgsRasterLayer) -> tuple[list[float], str]:
                     current_kind = "channel"
             if value is None or current_kind is None:
                 raise ValueError(
-                    f"Band {index} has no incident-energy or detector-channel axis metadata."
+                    f"Band {index} has no incident-energy or "
+                    "detector-channel axis metadata."
                 )
             if axis_kind is None:
                 axis_kind = current_kind
@@ -182,7 +182,7 @@ class XanesSpectralInspector:
 
         self.status_label = QLabel(
             "Select an energy- or channel-tagged spectrum raster, then click a pixel. "
-            "Values are raw counts; no I0 or background correction is applied.",
+            "Check the raster metadata for value units and processing.",
             body,
         )
         self.status_label.setWordWrap(True)
@@ -230,9 +230,7 @@ class XanesSpectralInspector:
             self.iface.removeDockWidget(self.dock)
             self.dock.deleteLater()
         if self.action:
-            self.iface.removePluginRasterMenu(
-                "XANES Spectral Inspector", self.action
-            )
+            self.iface.removePluginRasterMenu("XANES Spectral Inspector", self.action)
             self.iface.removeToolBarIcon(self.action)
 
     def show_dock(self) -> None:
@@ -247,8 +245,7 @@ class XanesSpectralInspector:
             if isinstance(layer, QgsRasterLayer) and (
                 layer.bandCount() > 1
                 or (
-                    layer.bandCount() == 1
-                    and _has_single_band_spectrum_metadata(layer)
+                    layer.bandCount() == 1 and _has_single_band_spectrum_metadata(layer)
                 )
             ):
                 self.layer_combo.addItem(layer.name(), layer.id())
@@ -327,7 +324,7 @@ class XanesSpectralInspector:
             f"{layer.name()}: {len(axis_values)} {band_label}"
             f"{'s' if len(axis_values) != 1 else ''}, "
             f"{axis_values[0]:.2f}-{axis_values[-1]:.2f} {self.axis_unit}. "
-            "Values are raw counts; no I0 or background correction is applied."
+            "Check raster metadata for value units and processing."
         )
 
     def activate_pixel_tool(self) -> None:
@@ -407,7 +404,7 @@ class XanesSpectralInspector:
             self._redraw_spectrum()
             location = (
                 f"Pixel row {row}, column {column}; "
-                f"sample-local x={x_center:.6g}, y={y_center:.6g} mm."
+                f"raster x={x_center:.6g}, y={y_center:.6g} (layer CRS units)."
             )
             if len(self.spectrum_axis) == 1 and math.isfinite(cleaned[0]):
                 axis_description = (
@@ -416,8 +413,7 @@ class XanesSpectralInspector:
                     else f"Detector channel {self.spectrum_axis[0]:g}"
                 )
                 location = (
-                    f"{axis_description}; pixel value {cleaned[0]:.6g} counts. "
-                    f"{location}"
+                    f"{axis_description}; pixel value {cleaned[0]:.6g}. {location}"
                 )
             self.status_label.setText(location)
         except (ArithmeticError, ValueError, RuntimeError) as error:
@@ -441,15 +437,12 @@ class XanesSpectralInspector:
             for axis_value, count in zip(axis_values, self.last_spectrum)
         ]
         all_values = [
-            value if math.isfinite(value) else math.nan
-            for value in self.last_spectrum
+            value if math.isfinite(value) else math.nan for value in self.last_spectrum
         ]
         selected_axis_values = [
             axis_value for axis_value, keep in zip(axis_values, selected) if keep
         ]
-        selected_values = [
-            value for value, keep in zip(all_values, selected) if keep
-        ]
+        selected_values = [value for value, keep in zip(all_values, selected) if keep]
         self.axes.plot(axis_values, all_values, color="#555555", linewidth=1.2)
         self.axes.scatter(
             selected_axis_values,
@@ -458,18 +451,13 @@ class XanesSpectralInspector:
             s=16,
             zorder=3,
             label=(
-                f"Selected range ({len(selected_axis_values)} "
-                f"{self.axis_item_label})"
+                f"Selected range ({len(selected_axis_values)} {self.axis_item_label})"
             ),
         )
         self.axes.axvspan(lower, upper, color="#d62728", alpha=0.12)
         self.axes.set_xlabel(f"{self.axis_label} ({self.axis_unit})")
-        self.axes.set_ylabel(
-            "Counts per detector channel"
-            if self.axis_kind == "channel"
-            else "Integrated counts"
-        )
-        self.axes.set_title("Raw pixel spectrum")
+        self.axes.set_ylabel("Raster value")
+        self.axes.set_title("Pixel spectrum")
         self.axes.grid(True, alpha=0.25)
         self.axes.legend(loc="best")
         self.canvas.draw_idle()

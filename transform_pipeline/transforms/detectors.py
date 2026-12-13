@@ -68,10 +68,18 @@ def register_detectors(
     masks: list[np.ndarray] = []
     shifts_by_detector = {}
 
+    if not (
+        len(reconstruction.detector_ids)
+        == len(reconstruction.cubes)
+        == len(reconstruction.total_counts)
+    ):
+        raise ValueError("Detector IDs, cubes, and total-count images must match.")
+
     for detector_id, detector_cube, detector_total in zip(
         reconstruction.detector_ids,
         reconstruction.cubes,
         reconstruction.total_counts,
+        strict=True,
     ):
         measurement_kwargs = {}
         if registration_edge_margin is not None:

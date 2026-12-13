@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import csv
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 from .coordinates import ROILinkageManifest
 
@@ -29,7 +29,9 @@ class ROILinkageManifestManager:
         path.parent.mkdir(parents=True, exist_ok=True)
 
         if path.exists() and not overwrite:
-            raise FileExistsError(f"{path} already exists; use overwrite=True to replace")
+            raise FileExistsError(
+                f"{path} already exists; use overwrite=True to replace"
+            )
 
         if not manifests:
             raise ValueError("No manifests to write")
@@ -76,7 +78,7 @@ class ROILinkageManifestManager:
         path = Path(path)
 
         manifests = []
-        with open(path, "r") as csvfile:
+        with open(path) as csvfile:
             reader = csv.DictReader(csvfile)
             for row in reader:
                 # Convert numeric fields
@@ -133,7 +135,9 @@ class ROILinkageManifestManager:
         return grouped
 
     @staticmethod
-    def validate_uniqueness(manifests: Sequence[ROILinkageManifest]) -> tuple[bool, str]:
+    def validate_uniqueness(
+        manifests: Sequence[ROILinkageManifest],
+    ) -> tuple[bool, str]:
         """Validate that ROI IDs are unique.
 
         Args:
