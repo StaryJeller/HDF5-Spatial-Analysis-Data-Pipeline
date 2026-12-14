@@ -22,7 +22,7 @@ Testmodel_4_quadrant/
 └── 195237_NCoT_19_NW/
 ```
 
-These raw data are not included in Git. The NCoT_19 SE pt1 fine stack is an
+These raw data are not included in Git. The NCoT_19 NE pt1 fine stack is an
 ROI of the same sample, but its spatial alignment requires validation.
 
 Per-quadrant `prototype_output/` and root `stitched_output/` content are local and

@@ -43,14 +43,15 @@ Playtest_model\
     193707_NCoT_19_NE\
     195237_NCoT_19_NW\
   Testmodel_finestack\
-    213657_NCoT_19_SE_pt1_carbon_k_stack\
-      2026-05-08_213706_stack_data.h5
-      NCoT_19_SE_pt1_carbon_k_270_00eV\
-      ...
+    220550_NCoT_19_NE_pt1_carbon_k_stack\
+      processed_output\
+        canonical_xanes_stack.zarr\
+        xanes_stack_manifest.json
 ```
 
 - Each overview quadrant contains one `.h5` file and four `sdd*_0.bin` files.
-- Each fine-stack energy directory contains one `mcc_flyer_*.csv` file and four detector binaries. 
+- Processing the fine stack requires its raw HDF5 file and energy directories,
+  each containing one `mcc_flyer_*.csv` file and four detector binaries.
 - The single-scan NCo_7 input is separate from the NCoT_19 overview and fine stack.
 
 ## Run the pipeline
@@ -84,16 +85,19 @@ To include a spectral mosaic, omit `--no-save-cubes` and add `--include-spectral
 
 ### Fine-energy stack
 
-Process the NCoT_19 SE pt1 energy stack and create diagnostic plots:
+With the raw inputs in the stack directory, process the NCoT_19 NE pt1
+energy stack and create diagnostic plots:
 
 ```powershell
 python -m transform_pipeline.xanes_cli `
-    "Playtest_model\Testmodel_finestack\213657_NCoT_19_SE_pt1_carbon_k_stack"
+    "Playtest_model\Testmodel_finestack\220550_NCoT_19_NE_pt1_carbon_k_stack"
 python -m transform_pipeline.xanes_diagnostics_cli `
-    "Playtest_model\Testmodel_finestack\213657_NCoT_19_SE_pt1_carbon_k_stack\processed_output\canonical_xanes_stack.zarr"
+    "Playtest_model\Testmodel_finestack\220550_NCoT_19_NE_pt1_carbon_k_stack\processed_output\canonical_xanes_stack.zarr"
 ```
 
-The stack command writes `processed_output\canonical_xanes_stack.zarr`, a manifest, and detector shift tables. 
+The stack command writes `processed_output\canonical_xanes_stack.zarr`, a manifest, and detector shift tables.
+If a processed store already exists, back it up before replacing it or use a
+separate output location.
 Diagnostics are written under `processed_output\diagnostics`. Use `--max-energies 2` on the stack command for a shorter run, or `--resume` to continue a compatible existing run. 
 Each stack output needs its own parent directory for its manifest and shift tables.
 
@@ -104,8 +108,8 @@ After processing the overview and fine stack, export both:
 ```powershell
 python -m transform_pipeline.geotiff_export_cli `
     "Playtest_model\Testmodel_4_quadrant\stitched_output\mosaic.zarr" `
-    "Playtest_model\Testmodel_finestack\213657_NCoT_19_SE_pt1_carbon_k_stack\processed_output\canonical_xanes_stack.zarr" `
-    --overview-id "NCoT_19" --fine-stack-id "NCoT_19_SE_pt1"
+    "Playtest_model\Testmodel_finestack\220550_NCoT_19_NE_pt1_carbon_k_stack\processed_output\canonical_xanes_stack.zarr" `
+    --overview-id "NCoT_19" --fine-stack-id "NCoT_19_NE_pt1"
 ```
 
 The command writes `mosaic_intensity_georeferenced.tif` and`sdd3_integrated_counts_by_energy_georeferenced.tif` beside their source stores. 

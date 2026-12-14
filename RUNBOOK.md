@@ -126,18 +126,22 @@ The fine-stack input root needs exactly one `*_stack_data.h5` file and an energy
 Each energy directory needs one `mcc_flyer_*.csv` and four equally sized SDD binaries.
 See `python -m transform_pipeline.xanes_cli --help` for energy selection options.
 
-The local raw fine-stack playtest is **NCoT_19_SE_pt1**, under `Playtest_model\Testmodel_finestack\213657_NCoT_19_SE_pt1_carbon_k_stack`.
-It contains 168 energy directories named from 270 to 320 eV and one `2026-05-08_213706_stack_data.h5` file. 
-It is an ROI of the NCoT_19 sample; The stack and raw data are not stored in Git.
+The local fine-stack playtest is **NCoT_19_NE_pt1**, under
+`Playtest_model\Testmodel_finestack\220550_NCoT_19_NE_pt1_carbon_k_stack`.
+The inspected local folder contains processed output; its manifest identifies
+the raw HDF5 file as `2026-05-08_220600_stack_data.h5` and records 168
+requested energies. The raw inputs must be supplied separately before running
+the processing command. The stack is an ROI of the NCoT_19 sample; neither
+raw inputs nor processed products are stored in Git.
 
 ```powershell
 python -m transform_pipeline.xanes_cli `
-    "Playtest_model\Testmodel_finestack\213657_NCoT_19_SE_pt1_carbon_k_stack"
+    "Playtest_model\Testmodel_finestack\220550_NCoT_19_NE_pt1_carbon_k_stack"
 python -m transform_pipeline.xanes_diagnostics_cli `
-    "Playtest_model\Testmodel_finestack\213657_NCoT_19_SE_pt1_carbon_k_stack\processed_output\canonical_xanes_stack.zarr"
+    "Playtest_model\Testmodel_finestack\220550_NCoT_19_NE_pt1_carbon_k_stack\processed_output\canonical_xanes_stack.zarr"
 ```
 
-The stack's incident-energy values are obtained from folder names, such as `NCoT_19_SE_pt1_carbon_k_270_00eV`.
+The stack's incident-energy values are obtained from the energy-directory names.
 
 The optional acquisition-metadata inventory pairs HDF5 array positions with zero-based flyer filename indexes.
 
@@ -145,16 +149,16 @@ The stack is written under `processed_output`, alongside a manifest and detector
 - `--resume` checks the combination mode and fingerprints of source paths, sizes, and modification times before skipping completed energies; it requires previously selected energies to remain in the selection.
 - `--overwrite` rebuilds the output; do not combine it with `--resume`. 
 
-Each stack output needs its own parent directory, combine it with `--resume`. 
-Each stack output needs its own parent directory. its shift tables and manifest use fixed names alongside the Zarr store.
+Each stack output needs its own parent directory because shift tables and the
+manifest use fixed names alongside the Zarr store.
 
 With both an overview and a fine stack available, export them together:
 
 ```powershell
 python -m transform_pipeline.geotiff_export_cli `
     "Playtest_model\Testmodel_4_quadrant\stitched_output\mosaic.zarr" `
-    "Playtest_model\Testmodel_finestack\213657_NCoT_19_SE_pt1_carbon_k_stack\processed_output\canonical_xanes_stack.zarr" `
-    --overview-id "NCoT_19" --fine-stack-id "NCoT_19_SE_pt1"
+    "Playtest_model\Testmodel_finestack\220550_NCoT_19_NE_pt1_carbon_k_stack\processed_output\canonical_xanes_stack.zarr" `
+    --overview-id "NCoT_19" --fine-stack-id "NCoT_19_NE_pt1"
 ```
 
 These identifiers are written into the output metadata. Substitute the actual sample and ROI identifiers if using different acquisitions.
